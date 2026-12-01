@@ -348,11 +348,11 @@ Tamashi v2 (2026-11-26): na frente da fileira de ícones, botões do mesmo taman
 ## Barra: aba ativa opcional, posição das workspaces e janelas no hover (2026-11-30)
 
 - `plugin/src/Caelestia/Config/barconfig.hpp`: `bar.activeWindow.show` (padrão desligado), `bar.workspaces.alignment` ("top" | "center" | "bottom", padrão "center") e `bar.workspaces.windowsOnHover` (padrão ligado).
-- `modules/bar/Bar.qml`: a lista de entradas tira a aba ativa quando `show` é falso e põe as workspaces no topo (depois do logo), no centro (entre os dois espaços) ou na base (antes do relógio). O hover na workspace ativa abre o popout `activewindow` (as janelas da workspace) centrado nela.
+- `modules/bar/Bar.qml`: a lista de entradas tira a aba ativa quando `show` é falso e põe as workspaces no topo (depois do logo), no centro (entre os dois espaços) ou na base (antes do relógio). O hover nas workspaces abre o popout `activewindow` (as janelas da workspace) centrado nela.
 - `modules/nexus/pages/panels/taskbar/BarWorkspaces.qml`: "Position" e "Windows on hover". `BarActiveWindow.qml`: "Show". `BarClock.qml`: "Position".
 - `bar.workspaces.background` (padrão ligado; `components/workspaces/Workspaces.qml`) liga/desliga o fundo da pill das workspaces. O popout do hover fica centrado na pill inteira.
 - `bar.clock.alignment` (padrão "bottom") move o relógio do mesmo jeito que as workspaces.
-- O hover acha a workspace pela posição dos itens: na `LazyListView` eles ficam com `height` 0, então a faixa de cada uma vai do topo dela até o topo da próxima.
+- O hover vale para a pill inteira das workspaces (2026-12-01): passar o mouse em qualquer ponto dela abre as janelas da workspace ativa, não só em cima da ativa.
 
 ## Padrões do TAMA (2026-11-30)
 
@@ -361,3 +361,11 @@ A config do Lucas virou o padrão de quem instala:
 - `dashboardconfig.hpp`: relógio com segundos, sem desempenho e sem clima.
 - `serviceconfig.hpp`: relógio 24 h, temperatura em Celsius.
 - O resto já era igual ao padrão: transparência desligada, papel de parede ligado e esquema Grafite (`SchemeCatalog`).
+
+## Config: páginas Network e Connected devices no Windows (2026-12-01)
+
+- `modules/nexus/pages/NetworkPage.qml` e `BluetoothPage.qml` usavam o `Nmcli` (comando do Linux) e o `Quickshell.Bluetooth` (stub sem adaptador no Windows): abriam vazias. Agora usam o `WinToggles` (`Tamashi.Toggles`), o mesmo dos blocos de rede e Bluetooth do card de controles.
+- Network: interruptor do Wi-Fi (`WinToggles.set("wifi")`), lista das placas com fio e das redes ao alcance (`WinToggles.networks`, conectadas primeiro; clicar num Wi-Fi conecta/desconecta, o que pede senha abre `ms-availablenetworks:`), "Refresh", e atalhos para a lista de redes, a VPN (`ms-settings:network-vpn`) e as configurações de rede do Windows. A seção de VPN do Caelestia saiu (o serviço `VPN` é do Linux).
+- Connected devices: interruptor do Bluetooth (desligado quando o PC não tem a API de rádio), aparelhos pareados (`WinToggles.bluetoothDevices`; os de áudio conectam/desconectam no clique), "Pair new device" pelo `DevicePairingWizard.exe` e as configurações de Bluetooth do Windows. "Discoverable" e "Pairable" saíram (o Windows não expõe isso).
+- As sub-páginas antigas (detalhes de rede, VPN, pareamento) continuam no `PageCompRegistry`, mas nenhuma página as abre.
+- (2026-12-01) `BarActiveWindow.qml` também tem o interruptor "Workspace windows on hover" (`bar.workspaces.windowsOnHover`, o mesmo da página Workspaces), para desligar a lista de janelas que abre no hover das workspaces.

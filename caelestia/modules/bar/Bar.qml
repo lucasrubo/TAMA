@@ -73,24 +73,10 @@ ColumnLayout {
                 tray.expanded = true;
             }
         } else if (id === "workspaces" && Config.bar.workspaces.windowsOnHover) {
-            // Tamashi v2: o hover na workspace ativa mostra as janelas dela (o popout da aba ativa)
-            // Os itens da LazyListView ficam com height 0 (a altura vem de preferredHeight): a faixa
-            // de cada workspace vai do topo dela até o topo da próxima (a última, até o fim da pill).
+            // Tamashi v2: o hover em qualquer ponto do grupo de workspaces (a pill inteira) mostra as
+            // janelas da workspace ativa (o popout da aba ativa)
             const pill = ch.item as Workspaces;
-            const tops = pill.workspaces.filter(w => w).map(w => ({
-                        w,
-                        top: w.mapToItem(root, 0, 0).y
-                    })).sort((a, b) => a.top - b.top);
-            const pillBottom = pill.mapToItem(root, 0, pill.height).y;
-            let hovered = null;
-            for (let i = 0; i < tops.length; i++) {
-                const end = i + 1 < tops.length ? tops[i + 1].top : pillBottom;
-                if (y >= tops[i].top && y < end) {
-                    hovered = tops[i].w;
-                    break;
-                }
-            }
-            if (hovered && hovered.ws === Hypr.activeWsId && (Hypr.focusedWorkspace?.toplevels.values.length ?? 0) > 0) {
+            if ((Hypr.focusedWorkspace?.toplevels.values.length ?? 0) > 0) {
                 // Centrado no grupo de workspaces inteiro (a pill), não só na workspace ativa
                 popouts.currentName = "activewindow";
                 popouts.currentCenter = Qt.binding(() => pill.mapToItem(root, 0, pill.height / 2).y);

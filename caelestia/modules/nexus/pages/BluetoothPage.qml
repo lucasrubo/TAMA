@@ -3,22 +3,36 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Bluetooth
+import Tamashi.Toggles
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
 import qs.components.controls
 import qs.services
-import qs.utils
 import qs.modules.nexus.common
 
+// Tamashi v2: a página de Bluetooth usa o WinToggles (rádio e aparelhos pareados do Windows)
+// no lugar do Quickshell.Bluetooth, que no Windows é um stub sem adaptador. Parear abre o
+// assistente do Windows. Ver caelestia/PATCHES.md.
 PageBase {
     id: root
 
-    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
-    readonly property bool btEnabled: adapter?.enabled ?? false
+    // Rádio controlável (API de rádio); sem ela, só sabemos que há adaptador
+    readonly property bool radioAvailable: WinToggles.available.bluetooth ?? false
+    readonly property bool hasAdapter: radioAvailable || WinToggles.bluetoothAdapter
+    readonly property bool btEnabled: radioAvailable ? (WinToggles.state.bluetooth ?? false) : WinToggles.bluetoothAdapter
+    readonly property var devices: [...WinToggles.bluetoothDevices].sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
+
+    function openUri(uri: string): void {
+        Quickshell.execDetached(["xdg-open", uri]);
+    }
 
     title: Tr.tr("Connected devices")
+
+    onVisibleChanged: {
+        if (visible)
+            WinToggles.refresh();
+    }
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -26,16 +40,24 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
 
+        // Lê os aparelhos ao abrir e de tempos em tempos enquanto a página está visível
+        Timer {
+            running: root.visible && root.btEnabled
+            repeat: true
+            triggeredOnStart: true
+            interval: 10000
+            onTriggered: WinToggles.loadDevices(0)
+        }
+
         ToggleRow {
             first: true
             text: Tr.tr("Bluetooth")
+            subtext: root.hasAdapter ? "" : Tr.tr("No Bluetooth adapter found")
             font: Tokens.font.body.medium
             horizontalPadding: Tokens.padding.largeIncreased
+            disabled: !root.radioAvailable
             checked: root.btEnabled
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.enabled = checked;
-            }
+            onToggled: WinToggles.set("bluetooth", checked)
         }
 
         ItemList {
@@ -43,39 +65,29 @@ PageBase {
 
             showList: root.btEnabled
             placeholderIcon: root.btEnabled ? "devices_other" : "bluetooth_disabled"
-            placeholderText: root.btEnabled ? Tr.tr("No saved devices") : Tr.tr("Bluetooth disabled")
-
-            model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => d.bonded).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
+            placeholderText: {
+                if (!root.btEnabled)
+                    return Tr.tr("Bluetooth disabled");
+                if (WinToggles.loadingDevices)
+                    return Tr.tr("Searching for devices...");
+                return Tr.tr("No saved devices");
             }
 
-            delegate: StyledRect {
+            model: root.devices
+
+            delegate: Item {
                 id: device
 
-                required property BluetoothDevice modelData
-                readonly property bool connected: modelData && modelData.state === BluetoothDeviceState.Connected
-                readonly property bool loading: modelData && (modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting)
-                property real textOpacity: loading ? 0.5 : 1
+                required property var modelData
 
                 anchors.left: savedList.list.contentItem.left
                 anchors.right: savedList.list.contentItem.right
                 implicitHeight: deviceLayout.implicitHeight + deviceLayout.anchors.margins * 2
-                radius: Tokens.rounding.extraSmall
-                color: "transparent"
-
-                Behavior on textOpacity {
-                    Anim {
-                        type: Anim.DefaultEffects
-                    }
-                }
 
                 StateLayer {
-                    disabled: device.loading
-                    onClicked: {
-                        if (!device.modelData || device.loading)
-                            return;
-                        device.modelData.connected = !device.connected;
-                    }
+                    disabled: !device.modelData.canConnect
+                    radius: Tokens.rounding.extraSmall
+                    onClicked: WinToggles.connectDevice(0, device.modelData.id, !device.modelData.connected)
                 }
 
                 RowLayout {
@@ -91,32 +103,26 @@ PageBase {
                         implicitWidth: implicitHeight
                         implicitHeight: deviceIcon.implicitHeight + Tokens.padding.small * 2
                         radius: Tokens.rounding.full
-                        color: device.connected ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+                        color: device.modelData.connected ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
 
                         MaterialIcon {
                             id: deviceIcon
 
                             anchors.centerIn: parent
-                            text: Icons.getBluetoothIcon(device.modelData?.icon ?? "")
-                            color: device.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                            text: device.modelData.canConnect ? "headphones" : "bluetooth"
+                            color: device.modelData.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
                             fontStyle: Tokens.font.icon.medium
-                            fill: device.connected ? 1 : 0
-                            opacity: device.textOpacity
-
-                            Behavior on fill {
-                                Anim {}
-                            }
+                            fill: device.modelData.connected ? 1 : 0
                         }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        opacity: device.textOpacity
 
                         StyledText {
                             Layout.fillWidth: true
-                            text: device.modelData?.name ?? Tr.trCtx("Unknown", "unknown bluetooth device")
+                            text: device.modelData.name || Tr.trCtx("Unknown", "unknown bluetooth device")
                             font: Tokens.font.body.small
                             elide: Text.ElideRight
                         }
@@ -124,52 +130,13 @@ PageBase {
                         StyledText {
                             Layout.fillWidth: true
                             text: {
-                                if (!device.connected)
-                                    return Tr.trCtx("Saved", "bluetooth device state");
-                                if (device.modelData?.batteryAvailable)
-                                    // TRANSLATORS: %1 = battery level, already formatted as a percentage
-                                    return Tr.trCtx("Connected • %1", "bluetooth device state with battery").arg(Strings.percentOne(device.modelData.battery));
-                                return Tr.trCtx("Connected", "bluetooth device state");
+                                const d = device.modelData;
+                                const state = d.connected ? Tr.trCtx("Connected", "bluetooth device state") : Tr.trCtx("Saved", "bluetooth device state");
+                                return d.detail ? `${state} • ${d.detail}` : state;
                             }
-                            color: Colours.palette.m3outline
+                            color: device.modelData.connected ? Colours.palette.m3primary : Colours.palette.m3outline
                             font: Tokens.font.label.small
                             elide: Text.ElideRight
-                            animate: true
-                        }
-                    }
-
-                    Item {
-                        Layout.fillHeight: true
-                        implicitWidth: height
-
-                        AnimLoader {
-                            anchors.centerIn: parent
-                            sourceComp: device.loading ? loadingComp : btnComp
-
-                            Component {
-                                id: btnComp
-
-                                IconButton {
-                                    icon: "settings"
-                                    type: IconButton.Text
-                                    padding: Tokens.padding.small
-                                    inactiveOnColour: device.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                                    label.fill: 0
-
-                                    onClicked: {
-                                        root.nState.selectedBtDevice = device.modelData;
-                                        root.nState.openSubPage(1); // Per device info page
-                                    }
-                                }
-                            }
-
-                            Component {
-                                id: loadingComp
-
-                                LoadingIndicator {
-                                    implicitSize: Math.round(Tokens.font.icon.medium.pointSize * 1.3)
-                                }
-                            }
                         }
                     }
                 }
@@ -177,47 +144,28 @@ PageBase {
         }
 
         RowButton {
-            last: true
+            icon: "refresh"
+            text: Tr.tr("Refresh")
+            disabled: !root.btEnabled || WinToggles.loadingDevices
+            onClicked: WinToggles.loadDevices(0)
+        }
+
+        RowButton {
             icon: "add"
             text: Tr.tr("Pair new device")
+            subtext: Tr.tr("Opens the Windows pairing wizard")
             disabled: !root.btEnabled
-            onClicked: root.nState.openSubPage(2)
+            trailingIcon: "open_in_new"
+            onClicked: Quickshell.execDetached(["C:\\Windows\\System32\\DevicePairingWizard.exe"])
         }
 
-        ToggleRow {
-            Layout.topMargin: Tokens.spacing.large - parent.spacing
-
-            first: true
-            // TRANSLATORS: adjective: other devices can find this computer
-            text: Tr.trCtx("Discoverable", "bluetooth setting")
-            subtext: Tr.tr("Allow nearby devices to find this one")
-            disabled: !root.btEnabled
-            checked: root.adapter?.discoverable ?? false
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.discoverable = checked;
-            }
-
-            Behavior on opacity {
-                Anim {}
-            }
-        }
-
-        ToggleRow {
+        RowButton {
             last: true
-            // TRANSLATORS: adjective: other devices are allowed to pair with this computer
-            text: Tr.trCtx("Pairable", "bluetooth setting")
-            subtext: Tr.tr("Allow nearby devices to pair with this one")
-            disabled: !root.btEnabled
-            checked: root.adapter?.pairable ?? false
-            onToggled: {
-                if (root.adapter)
-                    root.adapter.pairable = checked;
-            }
-
-            Behavior on opacity {
-                Anim {}
-            }
+            icon: "settings"
+            text: Tr.tr("Bluetooth settings")
+            subtext: Tr.tr("Opens the Windows Bluetooth settings")
+            trailingIcon: "open_in_new"
+            onClicked: root.openUri("ms-settings:bluetooth")
         }
     }
 }

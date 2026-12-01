@@ -52,7 +52,7 @@ PageBase {
 
         ToggleRow {
             text: Tr.trCtx("Windows on hover", "bar workspaces")
-            subtext: Tr.tr("Hovering the active workspace lists its open windows")
+            subtext: Tr.tr("Hovering the workspaces lists the active workspace's open windows")
             checked: Config.bar.workspaces.windowsOnHover
             onToggled: GlobalConfig.bar.workspaces.windowsOnHover = checked
         }
