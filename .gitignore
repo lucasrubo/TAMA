@@ -1,0 +1,11 @@
+build/
+build-*/
+dist/
+*.user
+.qtcreator/
+aqtinstall.log
+tools/icon/soul-1024.png
+
+# Config local do Claude / ferramentas
+.claude/
+.superpowers/

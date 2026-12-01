@@ -1,0 +1,94 @@
+{
+  "source": {
+    "repo": "https://github.com/caelestia-dots/caelestia",
+    "commit": "01d2df329240be60148d25804690779a078c6378",
+    "files": [
+      "hypr/hyprland/keybinds.lua",
+      "hypr/variables.lua"
+    ],
+    "sha256": {
+      "hypr/hyprland/keybinds.lua": "0017726b0aeef4eb95122fbb568243213ed73644b18c82e2c573cc0bf0e81864",
+      "hypr/variables.lua": "8a4cf0301a7aec78ee50e6c7a24057510b1b5870554f731abc5f1d7e3f87af8a"
+    },
+    "fetched": "2026-11-17",
+    "note": "Gerado por tools/extract_caelestia_keys.py (linhas hl.dsp.global(\"caelestia:<nome>\")); ver KEYS.md."
+  },
+  "bindings": [
+    {
+      "name": "launcher",
+      "chord": "Win",
+      "hyprland": "SUPER + SUPER_L",
+      "origin": "vars.kbLauncher",
+      "flags": "release (so no launcher_default)"
+    },
+    {
+      "name": "sidebar",
+      "chord": "Win+N",
+      "hyprland": "SUPER + N",
+      "origin": "vars.kbShowSidebar"
+    },
+    {
+      "name": "clearNotifs",
+      "chord": "Ctrl+Alt+C",
+      "hyprland": "CTRL + ALT + C",
+      "origin": "vars.kbClearNotifs",
+      "flags": "locked"
+    },
+    {
+      "name": "showall",
+      "chord": "Win+K",
+      "hyprland": "SUPER + K",
+      "origin": "vars.kbShowPanels"
+    },
+    {
+      "name": "windowsExplorer",
+      "chord": "Win+E",
+      "hyprland": "-",
+      "origin": "Tamashi v2: Explorador de Arquivos do Windows (explorer.exe /separate); sem o Explorer o Windows não atende a tecla"
+    },
+    {
+      "name": "screenshotFreeze",
+      "chord": "Shift+Win+S",
+      "hyprland": "SUPER + SHIFT + S",
+      "origin": "vars.kbScreenshotFreeze"
+    },
+    {
+      "name": "screenshot",
+      "chord": "Alt+Shift+Win+S",
+      "hyprland": "SUPER + SHIFT + ALT + S",
+      "origin": "vars.kbScreenshotRegion"
+    },
+    {
+      "name": "mediaToggle",
+      "chord": "Ctrl+Win+Space",
+      "hyprland": "CTRL + SUPER + Space",
+      "origin": "vars.kbMediaToggle",
+      "flags": "locked",
+      "deferred": "fase 3"
+    },
+    {
+      "name": "mediaNext",
+      "chord": "Ctrl+Win+Equal",
+      "hyprland": "CTRL + SUPER + Equal",
+      "origin": "vars.kbMediaNext",
+      "flags": "locked",
+      "deferred": "fase 3"
+    },
+    {
+      "name": "mediaPrev",
+      "chord": "Ctrl+Win+Minus",
+      "hyprland": "CTRL + SUPER + Minus",
+      "origin": "vars.kbMediaPrev",
+      "flags": "locked",
+      "deferred": "fase 3"
+    },
+    {
+      "name": "mediaStop",
+      "chord": "Ctrl+Win+Backspace",
+      "hyprland": "CTRL + SUPER + Backspace",
+      "origin": "vars.kbMediaStop",
+      "flags": "locked",
+      "deferred": "fase 3"
+    }
+  ]
+}
