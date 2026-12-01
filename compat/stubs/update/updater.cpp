@@ -1,6 +1,7 @@
 #include "updater.h"
 
 #include "v2/paths.h"
+#include "v2/winproc.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -13,10 +14,13 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QProcess>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QVersionNumber>
+
+#include <string>
+
+#include <windows.h>
 
 #ifndef TAMA_UPDATE_REPO
 #define TAMA_UPDATE_REPO "lucasrubo/TAMA"
@@ -295,11 +299,25 @@ void Updater::runInstaller(const QString &path)
     qInfo().noquote() << "[Update] instalando" << m_latest << "de" << QDir::toNativeSeparators(path);
     // Fora do handler QML e numa volta posterior do laço. O instalador manda --quit para este
     // processo antes de trocar os arquivos e, com /RELAUNCH, abre o TAMA novo no fim.
+    // Fora do job: o TAMA da inicialização roda no job da tarefa agendada, que mata os filhos
+    // quando o TAMA sai. O instalador fecha o TAMA (--quit) antes de copiar; dentro do job ele
+    // morria junto e a atualização ficava pela metade (TAMA fechado e na versão antiga).
     QTimer::singleShot(0, this, [this, path] {
-        const QStringList args{QStringLiteral("/VERYSILENT"), QStringLiteral("/SUPPRESSMSGBOXES"),
-                               QStringLiteral("/NORESTART"), QStringLiteral("/RELAUNCH")};
-        if (!QProcess::startDetached(path, args))
-            fail(tr("Could not start the installer"));
+        const QString native = QDir::toNativeSeparators(path);
+        std::wstring cmd = (QStringLiteral("\"%1\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH").arg(native)).toStdWString();
+        const std::wstring app = native.toStdWString();
+        PROCESS_INFORMATION pi{};
+        bool brokeAway = false;
+        DWORD firstError = 0;
+        if (!v2::sys::createProcessBreakaway(app.c_str(), cmd.data(), CREATE_NO_WINDOW, nullptr, nullptr, &pi,
+                                             &brokeAway, &firstError)) {
+            fail(tr("Could not start the installer (error %1)").arg(GetLastError()));
+            return;
+        }
+        qInfo("[Update] instalador pid %lu %s", pi.dwProcessId,
+              brokeAway ? "fora do job" : "DENTRO do job (o job não deixou sair)");
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
     });
 }
 
