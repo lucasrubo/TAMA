@@ -68,7 +68,8 @@ ClipRect {
     implicitWidth: Tokens.sizes.bar.innerWidth
     implicitHeight: workspaces.layoutHeight + workspaces.anchors.margins * 2
 
-    color: Colours.tPalette.m3surfaceContainer
+    // Tamashi v2: o fundo da pill é opcional (bar.workspaces.background), como na bandeja
+    color: Config.bar.workspaces.background ? Colours.tPalette.m3surfaceContainer : "transparent"
     radius: Tokens.rounding.full
 
     Item {

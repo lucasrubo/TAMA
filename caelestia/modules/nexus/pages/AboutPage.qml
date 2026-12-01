@@ -4,7 +4,6 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
-import Tamashi.Update
 import qs.components
 import qs.services
 import qs.utils
@@ -84,79 +83,6 @@ PageBase {
                     font: Tokens.font.body.medium
                 }
             }
-        }
-
-        // Tamashi v2: atualizações pelos GitHub Releases (Tamashi.Update; ver caelestia/PATCHES.md)
-        SectionHeader {
-            text: Tr.tr("Updates")
-        }
-
-        RowButton {
-            first: true
-            icon: {
-                switch (Updater.status) {
-                case "available":
-                    return "download";
-                case "downloading":
-                case "installing":
-                case "checking":
-                    return "progress_activity";
-                case "error":
-                    return "error";
-                default:
-                    return "update";
-                }
-            }
-            text: {
-                switch (Updater.status) {
-                case "checking":
-                    return Tr.tr("Checking for updates…");
-                case "upToDate":
-                    return Tr.tr("TAMA is up to date");
-                case "available":
-                    return Tr.tr("Version %1 is available").arg(Updater.latestVersion);
-                case "downloading":
-                    return Tr.tr("Downloading %1… %2%").arg(Updater.latestVersion).arg(Math.round(Updater.progress * 100));
-                case "installing":
-                    return Tr.tr("Installing %1; TAMA will restart").arg(Updater.latestVersion);
-                case "error":
-                    return Tr.tr("Update failed");
-                default:
-                    return Tr.tr("Check for updates");
-                }
-            }
-            subtext: {
-                if (Updater.status === "error")
-                    return Updater.error;
-                if (Updater.status === "available")
-                    return Tr.tr("Click to download and install");
-                const v = `v${Updater.currentVersion}`;
-                return Updater.lastChecked ? Tr.tr("%1 · last checked %2").arg(v).arg(Updater.lastChecked) : v;
-            }
-            trailingIcon: Updater.status === "available" ? "chevron_right" : ""
-            disabled: ["checking", "downloading", "installing"].includes(Updater.status)
-            onClicked: {
-                if (Updater.status === "available" || (Updater.status === "error" && Updater.latestVersion))
-                    Updater.install();
-                else
-                    Updater.check();
-            }
-        }
-
-        ToggleRow {
-            text: Tr.tr("Check for updates automatically")
-            subtext: Tr.tr("Every 6 hours, from GitHub Releases")
-            checked: Updater.autoCheck
-            onToggled: Updater.autoCheck = checked
-        }
-
-        ToggleRow {
-            last: true
-            text: Tr.tr("Install updates automatically")
-            subtext: Tr.tr("TAMA restarts by itself when a new version is installed")
-            enabled: Updater.autoCheck
-            checked: Updater.autoInstall
-            onToggled: Updater.autoInstall = checked
         }
 
         // System

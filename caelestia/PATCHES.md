@@ -341,6 +341,23 @@ Tamashi v2 (2026-11-26): na frente da fileira de ícones, botões do mesmo taman
 - `modules/bar/components/StatusIcons.qml`: "Background" da bandeja liga/desliga o fundo redondo da pílula de status, onde a bandeja mora agora (antes valia só para o `Tray.qml`, que não é mais usado).
 - `modules/bar/components/TrayItem.qml`: "Recolour" sem o `ColouredIcon`/`ImageAnalyser`: `IconImage` com `MultiEffect` (brilho 1 + colorização) vira silhueta na cor `m3secondary`; lê `GlobalConfig.bar.tray.recolour`.
 
-## Atualizações pela página Sobre (2026-11-30)
+## Página "Updates" (2026-11-30)
 
-- `modules/nexus/pages/AboutPage.qml`: seção "Updates" com o estado do `Updater` (módulo `Tamashi.Update`, `compat/stubs/update/`): verificar, baixar e instalar a versão nova dos GitHub Releases, e as opções "verificar automaticamente" (a cada 6 h) e "instalar automaticamente".
+- `modules/nexus/pages/UpdatesPage.qml` (novo) e `modules/nexus/PageCompRegistry.qml`: a entrada "Updates" da Config (era "em construção") mostra o estado do `Updater` (módulo `Tamashi.Update`, `compat/stubs/update/`). Tem os botões de verificar e instalar, as notas da próxima versão (o texto do Release, uma linha por item), o fantasma do TAMA no topo e as opções "verificar automaticamente" (a cada 6 h, ligada) e "instalar automaticamente" (desligada: nada instala sem o clique).
+
+## Barra: aba ativa opcional, posição das workspaces e janelas no hover (2026-11-30)
+
+- `plugin/src/Caelestia/Config/barconfig.hpp`: `bar.activeWindow.show` (padrão desligado), `bar.workspaces.alignment` ("top" | "center" | "bottom", padrão "center") e `bar.workspaces.windowsOnHover` (padrão ligado).
+- `modules/bar/Bar.qml`: a lista de entradas tira a aba ativa quando `show` é falso e põe as workspaces no topo (depois do logo), no centro (entre os dois espaços) ou na base (antes do relógio). O hover na workspace ativa abre o popout `activewindow` (as janelas da workspace) centrado nela.
+- `modules/nexus/pages/panels/taskbar/BarWorkspaces.qml`: "Position" e "Windows on hover". `BarActiveWindow.qml`: "Show". `BarClock.qml`: "Position".
+- `bar.workspaces.background` (padrão ligado; `components/workspaces/Workspaces.qml`) liga/desliga o fundo da pill das workspaces. O popout do hover fica centrado na pill inteira.
+- `bar.clock.alignment` (padrão "bottom") move o relógio do mesmo jeito que as workspaces.
+- O hover acha a workspace pela posição dos itens: na `LazyListView` eles ficam com `height` 0, então a faixa de cada uma vai do topo dela até o topo da próxima.
+
+## Padrões do TAMA (2026-11-30)
+
+A config do Lucas virou o padrão de quem instala:
+- `barconfig.hpp`: aba ativa compacta, bandeja compacta, relógio com data, sem janelas nas workspaces especiais.
+- `dashboardconfig.hpp`: relógio com segundos, sem desempenho e sem clima.
+- `serviceconfig.hpp`: relógio 24 h, temperatura em Celsius.
+- O resto já era igual ao padrão: transparência desligada, papel de parede ligado e esquema Grafite (`SchemeCatalog`).

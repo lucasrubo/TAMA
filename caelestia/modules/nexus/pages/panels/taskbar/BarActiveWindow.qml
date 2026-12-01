@@ -19,6 +19,15 @@ PageBase {
 
         ToggleRow {
             first: true
+            // Tamashi v2: a aba ativa é opcional (bar.activeWindow.show)
+            text: Tr.trCtx("Show", "taskbar active window")
+            subtext: Tr.tr("Show the active window title on the bar")
+            checked: Config.bar.activeWindow.show
+            onToggled: GlobalConfig.bar.activeWindow.show = checked
+        }
+
+        ToggleRow {
+            enabled: Config.bar.activeWindow.show
             text: Tr.trCtx("Compact", "taskbar active window layout")
             checked: Config.bar.activeWindow.compact
             onToggled: GlobalConfig.bar.activeWindow.compact = checked

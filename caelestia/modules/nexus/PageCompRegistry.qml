@@ -95,7 +95,12 @@ QtObject {
 
         // System
         Component {
-            PlaceholderComp {}
+            // Tamashi v2: atualizações pelos GitHub Releases (ver caelestia/PATCHES.md)
+            StackPage {
+                Component {
+                    UpdatesPage {}
+                }
+            }
         },
         Component {
             PlaceholderComp {}

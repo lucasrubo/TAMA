@@ -1,8 +1,10 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import qs.components.controls
 import qs.modules.nexus.common
 
 PageBase {
@@ -11,14 +13,38 @@ PageBase {
     title: Tr.tr("Clock")
     isSubPage: true
 
+    // Tamashi v2: onde o relógio fica na barra (bar.clock.alignment)
+    readonly property list<MenuItem> alignItems: [
+        MenuItem {
+            text: Tr.trCtx("Top", "bar clock position")
+            value: "top"
+        },
+        MenuItem {
+            text: Tr.trCtx("Center", "bar clock position")
+            value: "center"
+        },
+        MenuItem {
+            text: Tr.trCtx("Bottom", "bar clock position")
+            value: "bottom"
+        }
+    ]
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
 
-        ToggleRow {
+        SelectRow {
             first: true
+            label: Tr.trCtx("Position", "bar clock")
+            subtext: Tr.tr("Where the clock sits on the bar")
+            menuItems: root.alignItems
+            active: root.alignItems.find(i => i.value === Config.bar.clock.alignment) ?? root.alignItems[2]
+            onSelected: item => GlobalConfig.bar.clock.alignment = item.value
+        }
+
+        ToggleRow {
             text: Tr.trCtx("Background", "taskbar clock: draw a background behind the clock")
             checked: Config.bar.clock.background
             onToggled: GlobalConfig.bar.clock.background = checked

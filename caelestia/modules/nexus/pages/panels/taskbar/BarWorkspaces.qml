@@ -1,8 +1,10 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import qs.components.controls
 import qs.modules.nexus.common
 
 PageBase {
@@ -11,14 +13,51 @@ PageBase {
     title: Tr.tr("Workspaces")
     isSubPage: true
 
+    // Tamashi v2: onde as workspaces ficam na barra (bar.workspaces.alignment)
+    readonly property list<MenuItem> alignItems: [
+        MenuItem {
+            text: Tr.trCtx("Top", "bar workspaces position")
+            value: "top"
+        },
+        MenuItem {
+            text: Tr.trCtx("Center", "bar workspaces position")
+            value: "center"
+        },
+        MenuItem {
+            text: Tr.trCtx("Bottom", "bar workspaces position")
+            value: "bottom"
+        }
+    ]
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
 
-        StepperRow {
+        SelectRow {
             first: true
+            label: Tr.trCtx("Position", "bar workspaces")
+            subtext: Tr.tr("Where the workspaces sit on the bar")
+            menuItems: root.alignItems
+            active: root.alignItems.find(i => i.value === Config.bar.workspaces.alignment) ?? root.alignItems[1]
+            onSelected: item => GlobalConfig.bar.workspaces.alignment = item.value
+        }
+
+        ToggleRow {
+            text: Tr.trCtx("Background", "bar workspaces: draw the pill behind the workspaces")
+            checked: Config.bar.workspaces.background
+            onToggled: GlobalConfig.bar.workspaces.background = checked
+        }
+
+        ToggleRow {
+            text: Tr.trCtx("Windows on hover", "bar workspaces")
+            subtext: Tr.tr("Hovering the active workspace lists its open windows")
+            checked: Config.bar.workspaces.windowsOnHover
+            onToggled: GlobalConfig.bar.workspaces.windowsOnHover = checked
+        }
+
+        StepperRow {
             // TRANSLATORS: the number of workspaces shown on the bar
             label: Tr.trCtx("Shown", "bar workspaces")
             subtext: Tr.tr("Number of workspaces displayed")

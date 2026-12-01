@@ -43,7 +43,6 @@ ColumnLayout {
 
         const id = ch.entryId;
         const top = ch.y;
-
         if (id === "statusIcons" && Config.bar.popouts.statusIcons) {
             const items = (ch.item as StatusIcons).items;
             const icon = items.childAt(items.width / 2, mapToItem(items, 0, y).y);
@@ -72,6 +71,32 @@ ColumnLayout {
             } else {
                 popouts.hasCurrent = false;
                 tray.expanded = true;
+            }
+        } else if (id === "workspaces" && Config.bar.workspaces.windowsOnHover) {
+            // Tamashi v2: o hover na workspace ativa mostra as janelas dela (o popout da aba ativa)
+            // Os itens da LazyListView ficam com height 0 (a altura vem de preferredHeight): a faixa
+            // de cada workspace vai do topo dela até o topo da próxima (a última, até o fim da pill).
+            const pill = ch.item as Workspaces;
+            const tops = pill.workspaces.filter(w => w).map(w => ({
+                        w,
+                        top: w.mapToItem(root, 0, 0).y
+                    })).sort((a, b) => a.top - b.top);
+            const pillBottom = pill.mapToItem(root, 0, pill.height).y;
+            let hovered = null;
+            for (let i = 0; i < tops.length; i++) {
+                const end = i + 1 < tops.length ? tops[i + 1].top : pillBottom;
+                if (y >= tops[i].top && y < end) {
+                    hovered = tops[i].w;
+                    break;
+                }
+            }
+            if (hovered && hovered.ws === Hypr.activeWsId && (Hypr.focusedWorkspace?.toplevels.values.length ?? 0) > 0) {
+                // Centrado no grupo de workspaces inteiro (a pill), não só na workspace ativa
+                popouts.currentName = "activewindow";
+                popouts.currentCenter = Qt.binding(() => pill.mapToItem(root, 0, pill.height / 2).y);
+                popouts.hasCurrent = true;
+            } else {
+                popouts.hasCurrent = false;
             }
         } else if (id === "activeWindow" && Config.bar.popouts.activeWindow && Config.bar.activeWindow.showOnHover) {
             popouts.currentName = id.toLowerCase();
@@ -115,7 +140,49 @@ ColumnLayout {
             // Tamashi v2: a bandeja mora dentro da pill de status (StatusIcons), não numa
             // entrada própria (ver caelestia/PATCHES.md).
             // O botão de desligar também saiu: mora no painel de volume/brilho (osd/Content.qml).
-            values: root.Config.bar.entries.values.filter(e => e.enabled && e.id !== "tray" && e.id !== "power")
+            // A aba ativa é opcional (bar.activeWindow.show); workspaces e relógio mudam de lugar
+            // conforme bar.workspaces.alignment / bar.clock.alignment: topo (depois do logo),
+            // centro (entre os dois espaços) ou base (depois do último espaço, antes dos ícones).
+            values: {
+                const conf = root.Config.bar;
+                const list = conf.entries.values.filter(e => e.enabled && e.id !== "tray" && e.id !== "power" && (e.id !== "activeWindow" || conf.activeWindow.show));
+                const moved = [
+                    {
+                        id: "workspaces",
+                        align: conf.workspaces.alignment
+                    },
+                    {
+                        id: "clock",
+                        align: conf.clock.alignment
+                    }
+                ].map(m => {
+                    const i = list.findIndex(e => e.id === m.id);
+                    return i < 0 ? null : {
+                        entry: list.splice(i, 1)[0],
+                        align: m.align
+                    };
+                }).filter(m => m);
+
+                const anchorOf = align => {
+                    const spacers = list.reduce((acc, e, i) => e.id === "spacer" ? acc.concat(i) : acc, []);
+                    if (align === "center" && spacers.length > 0)
+                        return spacers[0] + 1;
+                    if (align === "bottom" && spacers.length > 0)
+                        return spacers[spacers.length - 1] + 1;
+                    return list.length > 0 && list[0].id === "logo" ? 1 : 0;
+                };
+                const placed = {
+                    top: 0,
+                    center: 0,
+                    bottom: 0
+                };
+                for (const m of moved) {
+                    const align = ["top", "center", "bottom"].includes(m.align) ? m.align : "top";
+                    list.splice(anchorOf(align) + placed[align], 0, m.entry);
+                    placed[align]++;
+                }
+                return list;
+            }
         }
 
         DelegateChooser {

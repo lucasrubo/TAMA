@@ -38,7 +38,12 @@ class BarWorkspaces : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, showUnoccupied, true)
     CONFIG_PROPERTY(bool, perMonitor, true)
     CONFIG_PROPERTY(bool, showWindows, true)
-    CONFIG_PROPERTY(bool, showWindowsOnSpecialWorkspaces, true)
+    CONFIG_PROPERTY(bool, showWindowsOnSpecialWorkspaces, false) // Tamashi v2: padrão do TAMA (PATCHES.md)
+    // Tamashi v2: onde as workspaces ficam na barra ("top", "center", "bottom") e se o hover
+    // na workspace ativa lista as janelas dela (o popout que era da aba ativa)
+    CONFIG_PROPERTY(QString, alignment, u"center"_s)
+    CONFIG_PROPERTY(bool, windowsOnHover, true)
+    CONFIG_PROPERTY(bool, background, true) // Tamashi v2: fundo da pill das workspaces
     CONFIG_PROPERTY(int, maxWindowIcons, 5)
     CONFIG_PROPERTY(bool, activeTrail, true)
     CONFIG_ENUM_PROPERTY(BarWorkspaceDisplay, displayType, BarWorkspaceDisplay::Shapes)
@@ -70,7 +75,8 @@ class BarWorkspaces : public settings::ObjectNode {
 class BarActiveWindow : public settings::ObjectNode {
     CONFIG_NODE(BarActiveWindow, settings::ObjectNode)
 
-    CONFIG_PROPERTY(bool, compact, false)
+    CONFIG_PROPERTY(bool, show, false) // Tamashi v2: aba ativa opcional (desligada por padrão)
+    CONFIG_PROPERTY(bool, compact, true) // Tamashi v2: padrão do TAMA (PATCHES.md)
     CONFIG_PROPERTY(bool, inverted, false)
     CONFIG_PROPERTY(bool, showOnHover, true)
 };
@@ -89,7 +95,7 @@ class BarTray : public settings::ObjectNode {
 
     CONFIG_PROPERTY(bool, background, false)
     CONFIG_PROPERTY(bool, recolour, false)
-    CONFIG_PROPERTY(bool, compact, false)
+    CONFIG_PROPERTY(bool, compact, true) // Tamashi v2: padrão do TAMA (PATCHES.md)
     CONFIG_GLOBAL_LIST(BarTrayIconSubList, iconSubs, {})
     CONFIG_GLOBAL_PROPERTY(QStringList, hiddenIcons, {})
 };
@@ -98,9 +104,10 @@ class BarClock : public settings::ObjectNode {
     CONFIG_NODE(BarClock, settings::ObjectNode)
 
     CONFIG_PROPERTY(bool, background, false)
-    CONFIG_PROPERTY(bool, showDate, false)
+    CONFIG_PROPERTY(bool, showDate, true) // Tamashi v2: padrão do TAMA (PATCHES.md)
     CONFIG_PROPERTY(bool, showIcon, false) // Tamashi v2: sem o ícone de calendário (PATCHES.md)
     CONFIG_PROPERTY(bool, showSeconds, false)
+    CONFIG_PROPERTY(QString, alignment, u"bottom"_s) // Tamashi v2: "top" | "center" | "bottom"
 };
 
 class BarConfig : public settings::ObjectNode {
