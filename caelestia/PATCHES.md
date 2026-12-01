@@ -369,3 +369,7 @@ A config do Lucas virou o padrão de quem instala:
 - Connected devices: interruptor do Bluetooth (desligado quando o PC não tem a API de rádio), aparelhos pareados (`WinToggles.bluetoothDevices`; os de áudio conectam/desconectam no clique), "Pair new device" pelo `DevicePairingWizard.exe` e as configurações de Bluetooth do Windows. "Discoverable" e "Pairable" saíram (o Windows não expõe isso).
 - As sub-páginas antigas (detalhes de rede, VPN, pareamento) continuam no `PageCompRegistry`, mas nenhuma página as abre.
 - (2026-12-01) `BarActiveWindow.qml` também tem o interruptor "Workspace windows on hover" (`bar.workspaces.windowsOnHover`, o mesmo da página Workspaces), para desligar a lista de janelas que abre no hover das workspaces.
+
+## Barra: aba ativa compacta mostra o nome do app (2026-12-01)
+
+- `modules/bar/components/ActiveWindow.qml`: com `bar.activeWindow.compact`, o texto é o nome do app no menu Iniciar (`DesktopEntries.heuristicLookup` com a `class` da janela, que é o exe ou o AUMID, igual ao `startupClass`). Antes pegava o último pedaço do título depois de " - ", e no Windows isso falha (ex.: "GitHub - repo: descrição" mostrava "repo: descrição"). Sem app no menu Iniciar, volta ao pedaço do título e, por fim, ao nome do exe.

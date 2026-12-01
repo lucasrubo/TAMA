@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
@@ -19,10 +20,19 @@ Item {
         if (!title)
             return Tr.trCtx("Desktop", "shown when no window is focused");
         if (Config.bar.activeWindow.compact) {
+            // Tamashi v2: no Windows o título nem sempre termina com o nome do app
+            // ("GitHub - repo: descrição" sobrava como "repo: descrição"). O compacto mostra o
+            // nome do app pelo menu Iniciar (a classe é o exe ou o AUMID, igual ao startupClass).
+            const cls = String(Hypr.activeToplevel?.lastIpcObject?.class ?? "");
+            const appName = DesktopEntries.heuristicLookup(cls)?.name;
+            if (appName)
+                return appName;
             // " - " (standard hyphen), " — " (em dash), " – " (en dash)
             const parts = title.split(/\s+[\-\u2013\u2014]\s+/);
             if (parts.length > 1)
                 return parts[parts.length - 1].trim();
+            if (cls && !cls.includes("!"))
+                return cls.charAt(0).toUpperCase() + cls.slice(1);
         }
         return title;
     }
