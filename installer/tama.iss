@@ -72,10 +72,50 @@ begin
       Result := True;
 end;
 
-// Atualização: fecha o TAMA aberto (--quit) antes de trocar os arquivos.
+// Processos do TAMA instalado ({app}): o tamashi2.exe e o tamashi2-watchdog.exe (uma cópia
+// dele, com as mesmas DLLs do Qt). Com Kill, encerra os que achar. Devolve quantos achou.
+function TamaProcesses(Kill: Boolean): Integer;
+var
+  Locator, Service, Procs, P: Variant;
+  AppDir, Path: String;
+  I: Integer;
+begin
+  Result := 0;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Procs := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process ' +
+      'WHERE Name = ''tamashi2.exe'' OR Name = ''tamashi2-watchdog.exe''');
+    AppDir := Lowercase(AddBackslash(ExpandConstant('{app}')));
+    for I := 0 to Procs.Count - 1 do
+    begin
+      P := Procs.ItemIndex(I);
+      Path := '';
+      if not VarIsNull(P.ExecutablePath) then
+        Path := P.ExecutablePath;
+      if (Path <> '') and (Pos(AppDir, Lowercase(Path)) = 1) then
+        begin
+          Result := Result + 1;
+          if Kill then
+          begin
+            Log('Encerrando o processo ' + Path);
+            P.Terminate(0);
+          end;
+        end;
+    end;
+  except
+    Log('Consulta de processos falhou: ' + GetExceptionMessage);
+    Result := 0;
+  end;
+end;
+
+// Atualização: fecha o TAMA aberto (--quit) e espera ele E o watchdog saírem antes de trocar
+// os arquivos. O watchdog fica uns 8 s depois do TAMA (confere se o Explorer voltou) e segura
+// as DLLs do Qt; copiar antes disso falhava e, em silêncio (/SUPPRESSMSGBOXES), a instalação
+// era cancelada: TAMA fechado e na versão antiga.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Code: Integer;
+  Code, Waited: Integer;
   Exe: String;
 begin
   Result := '';
@@ -83,6 +123,18 @@ begin
   if FileExists(Exe) then
   begin
     Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
-    Sleep(3000);
+    Log(Format('--quit terminou com %d', [Code]));
+  end;
+  Waited := 0;
+  while (TamaProcesses(False) > 0) and (Waited < 30000) do
+  begin
+    Sleep(250);
+    Waited := Waited + 250;
+  end;
+  Log(Format('Esperou %d ms pelo TAMA e o watchdog', [Waited]));
+  if TamaProcesses(False) > 0 then
+  begin
+    TamaProcesses(True);
+    Sleep(1000);
   end;
 end;

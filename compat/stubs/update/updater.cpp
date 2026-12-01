@@ -8,6 +8,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -304,7 +305,12 @@ void Updater::runInstaller(const QString &path)
     // morria junto e a atualização ficava pela metade (TAMA fechado e na versão antiga).
     QTimer::singleShot(0, this, [this, path] {
         const QString native = QDir::toNativeSeparators(path);
-        std::wstring cmd = (QStringLiteral("\"%1\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH").arg(native)).toStdWString();
+        // Log do Inno ao lado do instalador baixado (TAMA-update\install-<versão>.log).
+        const QString logPath = QDir::toNativeSeparators(QFileInfo(path).absolutePath()
+                                                         + QStringLiteral("/install-%1.log").arg(m_latest));
+        std::wstring cmd = QStringLiteral("\"%1\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH /LOG=\"%2\"")
+                               .arg(native, logPath)
+                               .toStdWString();
         const std::wstring app = native.toStdWString();
         PROCESS_INFORMATION pi{};
         bool brokeAway = false;
