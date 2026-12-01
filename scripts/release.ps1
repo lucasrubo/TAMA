@@ -52,7 +52,9 @@ $notesFile = Join-Path $env:TEMP "tama-notes-$version.md"
 [IO.File]::WriteAllText($notesFile, ($Notes -replace '\\n', "`n"))
 
 git tag -a $tag -m "TAMA $version"
-git push origin $tag
+# Credencial do gh só neste push (sem mexer na config do git; o git sozinho pede senha).
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin $tag
+if ($LASTEXITCODE -ne 0) { throw "git push da tag $tag falhou" }
 $args = @('release', 'create', $tag, $setup, $hashFile, '--title', "TAMA $version", '--notes-file', $notesFile)
 if ($Draft) { $args += '--draft' }
 gh @args
