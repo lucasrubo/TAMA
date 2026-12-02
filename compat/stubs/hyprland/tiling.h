@@ -29,6 +29,9 @@ public:
     // metade do lado pedido (ignora a regra do lado mais longo). Falha se `hwnd` já está na
     // árvore ou `target` não existe.
     bool insertBeside(quintptr hwnd, quintptr target, DropSide side);
+    // Nova raiz: `hwnd` ocupa a metade do lado `side` da área inteira e a árvore de antes fica
+    // na outra metade (Win+seta numa janela já encostada na borda). Falha se já está na árvore.
+    bool insertAtEdge(quintptr hwnd, DropSide side);
     bool remove(quintptr hwnd); // o irmão sobe no lugar do pai
     bool swap(quintptr a, quintptr b);
     // A folha de `from` passa a ser de `to` (mesma vaga). Falha se `from` não está ou `to` já está.

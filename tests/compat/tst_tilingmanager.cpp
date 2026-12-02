@@ -556,6 +556,103 @@ private slots:
         QCOMPARE(step(s, 2), (QStringList{placeStr(1, left)}));
     }
 
+    // --- Win+seta (moveDirection) ---
+
+    void move_direction_swaps_with_neighbour()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2); // 1 à esquerda, 2 à direita
+        sys->calls.clear();
+        QVERIFY(m->moveDirection(1, DropSide::Right));
+        QVERIFY(sys->calls.contains(placeStr(1, right)));
+        QVERIFY(sys->calls.contains(placeStr(2, left)));
+        settle(s, sys->calls);
+        QVERIFY(!m->moveDirection(1, DropSide::Right)); // já ocupa a borda inteira, sem outro monitor
+        // Nada em cima: vira a linha de cima inteira, o 2 vai pra baixo.
+        sys->calls.clear();
+        QVERIFY(m->moveDirection(1, DropSide::Top));
+        QVERIFY(sys->calls.contains(placeStr(1, QRect(10, 50, 3420, 685))));
+        QVERIFY(sys->calls.contains(placeStr(2, QRect(10, 745, 3420, 685))));
+    }
+
+    // Empilhadas (cima/baixo): Win+← na de baixo põe as duas lado a lado.
+    void move_direction_stacked_to_side_by_side()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2);
+        QVERIFY(m->moveDirection(2, DropSide::Bottom)); // 1 em cima, 2 embaixo
+        settle(s, sys->calls);
+        step(s, 2);
+        sys->calls.clear();
+        QVERIFY(m->moveDirection(2, DropSide::Left));
+        QVERIFY(sys->calls.contains(placeStr(2, left)));
+        QVERIFY(sys->calls.contains(placeStr(1, right)));
+    }
+
+    // O exemplo do Lucas: navegador em cima à esquerda, Claude embaixo à esquerda, Discord à
+    // direita. Win+← no Claude: ele fica com a coluna da esquerda inteira, o resto à direita.
+    void move_direction_edge_takes_full_column()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 1);
+        step(s, 1); // 1 à esquerda, 2 à direita
+        s.prepend(mk(3));
+        step(s, 1); // o 3 divide o 1 (o foco): 1 em cima, 3 embaixo, à esquerda
+        step(s, 3);
+        sys->calls.clear();
+        QVERIFY(m->moveDirection(3, DropSide::Left));
+        QVERIFY(sys->calls.contains(placeStr(3, left)));
+        // 1 e 2 dividem a metade da direita.
+        bool placed1 = false, placed2 = false;
+        for (const QString &c : std::as_const(sys->calls)) {
+            placed1 = placed1 || (c.startsWith(QStringLiteral("place 0x1 ")) && c.contains(QStringLiteral(" 1725,")));
+            placed2 = placed2 || c.startsWith(QStringLiteral("place 0x2 "));
+        }
+        QVERIFY2(placed1 && placed2, qPrintable(sys->calls.join(QLatin1String(" | "))));
+        settle(s, sys->calls);
+        // De novo: já ocupa a coluna inteira e não há outro monitor: nada.
+        QVERIFY(!m->moveDirection(3, DropSide::Left));
+    }
+
+    void move_direction_vertical_with_three()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2);
+        s.prepend(mk(3));
+        step(s, 3); // 2 em cima, 3 embaixo, à direita
+        step(s, 3);
+        const QRect topRight(1725, 50, 1705, 685), bottomRight(1725, 745, 1705, 685);
+        sys->calls.clear();
+        QVERIFY(m->moveDirection(3, DropSide::Top));
+        QVERIFY(sys->calls.contains(placeStr(3, topRight)));
+        QVERIFY(sys->calls.contains(placeStr(2, bottomRight)));
+        settle(s, sys->calls);
+        // Da direita pra esquerda: o 1 (altura toda) é a vizinha.
+        sys->calls.clear();
+        QVERIFY(m->moveDirection(3, DropSide::Left));
+        QVERIFY(sys->calls.contains(placeStr(3, left)));
+        QVERIFY(sys->calls.contains(placeStr(1, topRight)));
+    }
+
+    void move_direction_to_other_monitor()
+    {
+        sys->workAreas[QStringLiteral("M2")] = QRect(3440, 40, 1920, 1040);
+        WindowInfo w3 = mk(3, QRect(3500, 100, 800, 600));
+        w3.monitor = QStringLiteral("M2");
+        QList<WindowInfo> s{w3, mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2); // M1: 1 à esquerda, 2 à direita; M2: só o 3
+        sys->calls.clear();
+        QVERIFY(m->moveDirection(2, DropSide::Right));
+        // Entra no M2 pela esquerda do 3; o 1 fica com o M1 inteiro.
+        QVERIFY(sys->calls.contains(placeStr(2, QRect(3450, 50, 945, 1020))));
+        QVERIFY(sys->calls.contains(placeStr(3, QRect(4405, 50, 945, 1020))));
+        QVERIFY(sys->calls.contains(placeStr(1, full)));
+    }
+
     // --- preview do arrasto (a mesma decisão do soltar) ---
 
     void preview_split_matches_drop()

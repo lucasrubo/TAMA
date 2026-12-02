@@ -167,6 +167,10 @@ public:
         Q_UNUSED(color)
     }
     virtual void hideDropPreview() {}
+    // Win+seta numa janela fora do tiling: reenvia a seta (0 esq, 1 dir, 2 cima, 3 baixo) ao
+    // Windows, que faz o encaixe nativo. O hook de atalhos ignora teclas injetadas, então ela
+    // passa. Só com o Win ainda pressionado (senão sairia uma seta solta no app).
+    virtual void forwardWinArrow(int dir) { Q_UNUSED(dir) }
 
     static std::unique_ptr<IWindowSystem> create();
 };

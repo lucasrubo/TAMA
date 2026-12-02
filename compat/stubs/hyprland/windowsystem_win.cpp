@@ -670,6 +670,22 @@ public:
         if (m_preview && m_preview->isVisible())
             m_preview->hide();
     }
+    void forwardWinArrow(int dir) override
+    {
+        static const WORD vks[] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN};
+        if (dir < 0 || dir > 3)
+            return;
+        if (!(GetAsyncKeyState(VK_LWIN) & 0x8000) && !(GetAsyncKeyState(VK_RWIN) & 0x8000))
+            return; // o Win já foi solto: nada (uma seta solta iria pro app)
+        INPUT in[2] = {};
+        for (int i = 0; i < 2; ++i) {
+            in[i].type = INPUT_KEYBOARD;
+            in[i].ki.wVk = vks[dir];
+            in[i].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (i == 1 ? KEYEVENTF_KEYUP : 0);
+        }
+        if (SendInput(2, in, sizeof(INPUT)) != 2)
+            qWarning("[Hyprland] Win+seta: SendInput falhou (%lu)", GetLastError());
+    }
 
     // Logo antes de agir: o HWND da varredura ainda é a mesma janela (não fechou nem foi
     // reaproveitado por outro processo).

@@ -31,6 +31,40 @@ Scope {
         onPressed: Quickshell.execDetached(["C:\\Windows\\explorer.exe", "/separate,shell:::{679f85cb-0220-4080-b29b-5540cc05aab6}"])
     }
 
+    // Tamashi v2: Win+seta move a janela ativa no tiling (troca com a vizinha daquele lado;
+    // sem vizinha no monitor, vai pro monitor ao lado). Ver compat/shortcuts/KEYS.md.
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "tileMoveLeft"
+        description: "Move the active tiled window left"
+        onPressed: Hypr.dispatch("movewindow l")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "tileMoveRight"
+        description: "Move the active tiled window right"
+        onPressed: Hypr.dispatch("movewindow r")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "tileMoveUp"
+        description: "Move the active tiled window up"
+        onPressed: Hypr.dispatch("movewindow u")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "tileMoveDown"
+        description: "Move the active tiled window down"
+        onPressed: Hypr.dispatch("movewindow d")
+    }
+
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type

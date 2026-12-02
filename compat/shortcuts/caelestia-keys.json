@@ -47,6 +47,30 @@
       "origin": "Tamashi v2: Explorador de Arquivos do Windows (explorer.exe /separate); sem o Explorer o Windows não atende a tecla"
     },
     {
+      "name": "tileMoveLeft",
+      "chord": "Win+Left",
+      "hyprland": "-",
+      "origin": "Tamashi v2: tiling, movewindow l (troca com a vizinha da esquerda); sem o Explorer o Windows não atende Win+seta"
+    },
+    {
+      "name": "tileMoveRight",
+      "chord": "Win+Right",
+      "hyprland": "-",
+      "origin": "Tamashi v2: tiling, movewindow r"
+    },
+    {
+      "name": "tileMoveUp",
+      "chord": "Win+Up",
+      "hyprland": "-",
+      "origin": "Tamashi v2: tiling, movewindow u"
+    },
+    {
+      "name": "tileMoveDown",
+      "chord": "Win+Down",
+      "hyprland": "-",
+      "origin": "Tamashi v2: tiling, movewindow d"
+    },
+    {
       "name": "screenshotFreeze",
       "chord": "Shift+Win+S",
       "hyprland": "SUPER + SHIFT + S",

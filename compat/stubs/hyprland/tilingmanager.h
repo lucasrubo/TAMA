@@ -50,6 +50,11 @@ public:
     // solta com o cursor em `cursor`; a mesma decisão que o soltar usa. Inválido = nada sendo
     // arrastado (ou redimensionando). Solta fora de um tile = a vaga dela.
     QRect dropPreview(QPoint cursor);
+    // Win+seta: troca a janela encaixada com a vizinha na direção `dir` no mesmo monitor (o tile
+    // mais perto daquele lado, preferindo os que se sobrepõem no outro eixo). Sem vizinha e sem
+    // ocupar a borda inteira: vira a coluna/linha inteira daquele lado (o resto vai pro outro).
+    // Já ocupando a borda: entra no monitor ao lado pelo lado de frente. false = nada a fazer.
+    bool moveDirection(quintptr hwnd, DropSide dir);
     // Tempo que uma janela recém-solta (e a trocada com ela) fica na árvore escolhida mesmo
     // com a varredura ainda mostrando o monitor antigo.
     static constexpr int kDropGraceMs = 1500;

@@ -100,5 +100,15 @@ HyprDispatch parseDispatch(const QString &request)
         d.kind = HyprDispatch::Dpms;
         return d;
     }
+    // Tamashi v2: Win+seta (tiling). Mesma sintaxe do Hyprland; só a janela ativa.
+    if (name == QLatin1String("movewindow")) {
+        static const QString dirs = QStringLiteral("lrud");
+        const qsizetype i = arg.size() == 1 ? dirs.indexOf(arg.at(0)) : -1;
+        if (i >= 0) {
+            d.kind = HyprDispatch::MoveWindow;
+            d.number = int(i);
+        }
+        return d;
+    }
     return d;
 }

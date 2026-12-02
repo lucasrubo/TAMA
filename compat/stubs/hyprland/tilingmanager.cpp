@@ -711,6 +711,106 @@ void TilingManager::applyDrop(quintptr hwnd, const DropPlan &plan)
     }
 }
 
+bool TilingManager::moveDirection(quintptr hwnd, DropSide dir)
+{
+    if (m_inert || !m_moving.isEmpty())
+        return false;
+    const auto sit = m_state.constFind(hwnd);
+    if (sit == m_state.constEnd() || !sit->inTree || !sit->target.isValid())
+        return false;
+    const QRect me = sit->target;
+    // Distância até o tile naquele lado (< 0 = não está daquele lado) e sobreposição no outro eixo.
+    const auto measure = [&](const QRect &r, int &dist, int &overlap) {
+        switch (dir) {
+        case DropSide::Left:
+            dist = me.left() - r.right();
+            overlap = std::min(me.bottom(), r.bottom()) - std::max(me.top(), r.top());
+            break;
+        case DropSide::Right:
+            dist = r.left() - me.right();
+            overlap = std::min(me.bottom(), r.bottom()) - std::max(me.top(), r.top());
+            break;
+        case DropSide::Top:
+            dist = me.top() - r.bottom();
+            overlap = std::min(me.right(), r.right()) - std::max(me.left(), r.left());
+            break;
+        case DropSide::Bottom:
+            dist = r.top() - me.bottom();
+            overlap = std::min(me.right(), r.right()) - std::max(me.left(), r.left());
+            break;
+        }
+    };
+    // A vizinha mais adequada daquele lado: no próprio monitor (sameTree) ou nos outros.
+    const auto findBest = [&](bool sameTree) {
+    std::optional<DropPlan> best;
+    int bestDist = 0, bestOverlap = 0;
+    for (auto t = m_trees.constBegin(); t != m_trees.constEnd(); ++t) {
+        if (!m_cur.isEmpty() && t->desktop != m_cur)
+            continue;
+        if ((t.key() == sit->key) != sameTree)
+            continue;
+        for (quintptr o : t->tree.leaves()) {
+            const QRect r = m_state.value(o).target;
+            if (o == hwnd || !r.isValid())
+                continue;
+            int dist = 0, overlap = 0;
+            measure(r, dist, overlap);
+            if (dist < 0)
+                continue; // não está daquele lado
+            // Sobrepondo no outro eixo vence; depois o mais perto; depois a maior sobreposição.
+            bool better = true;
+            if (best) {
+                if ((overlap > 0) != (bestOverlap > 0))
+                    better = overlap > 0;
+                else if (dist != bestDist)
+                    better = dist < bestDist;
+                else
+                    better = overlap > bestOverlap;
+            }
+            if (better) {
+                // No mesmo monitor troca; noutro entra pelo lado de frente (dividindo o tile).
+                static const DropSide facing[] = {DropSide::Right, DropSide::Left, DropSide::Bottom, DropSide::Top};
+                best = DropPlan{t.key(), o, sameTree ? std::nullopt : std::optional<DropSide>(facing[int(dir)])};
+                bestDist = dist;
+                bestOverlap = overlap;
+            }
+        }
+    }
+    return best;
+    };
+
+    const auto finish = [&] {
+        m_keyGrace.insert(hwnd, now() + kDropGraceMs);
+        m_state[hwnd].tries = 0;
+        run();
+        return true;
+    };
+
+    // 1) Vizinha no próprio monitor: troca.
+    if (const auto best = findBest(true)) {
+        applyDrop(hwnd, *best);
+        return finish();
+    }
+    // 2) Encostada na borda sem ocupá-la inteira (ex.: embaixo à esquerda, Win+←): vira a
+    //    coluna/linha inteira daquele lado e o resto vai pro outro. Já ocupa a borda: passo 3.
+    const auto t = m_trees.find(sit->key);
+    if (t != m_trees.end()) {
+        const QRect area = usable(t->monitor);
+        DwindleTree sim = t->tree;
+        sim.remove(hwnd);
+        if (sim.size() > 0 && sim.insertAtEdge(hwnd, dir) && sim.layout(area, kGapIn).value(hwnd) != me) {
+            t->tree = sim;
+            return finish();
+        }
+    }
+    // 3) Outro monitor daquele lado: entra pelo lado de frente.
+    if (const auto best = findBest(false)) {
+        applyDrop(hwnd, *best);
+        return finish();
+    }
+    return false;
+}
+
 // Arrasto: as outras janelas vão para o layout simulado (deslizam ao vivo) e devolve onde a
 // arrastada vai ficar. Inválido = nada sendo arrastado (ou redimensionando).
 QRect TilingManager::dropPreview(QPoint cursor)

@@ -113,6 +113,31 @@ bool DwindleTree::insertBeside(quintptr hwnd, quintptr target, DropSide side)
     return true;
 }
 
+bool DwindleTree::insertAtEdge(quintptr hwnd, DropSide side)
+{
+    if (hwnd == 0 || contains(hwnd))
+        return false;
+    const int nova = newNode();
+    m_nodes[nova].hwnd = hwnd;
+    m_order.append(hwnd);
+    if (m_root < 0) {
+        m_root = nova;
+        return true;
+    }
+    // Nova raiz: a janela num lado, a árvore inteira de antes no outro.
+    const int raiz = newNode();
+    const int velha = m_root;
+    const bool novaPrimeiro = side == DropSide::Left || side == DropSide::Top;
+    m_nodes[raiz].first = novaPrimeiro ? nova : velha;
+    m_nodes[raiz].second = novaPrimeiro ? velha : nova;
+    m_nodes[raiz].sideBySide = side == DropSide::Left || side == DropSide::Right;
+    m_nodes[raiz].parent = -1;
+    m_nodes[nova].parent = raiz;
+    m_nodes[velha].parent = raiz;
+    m_root = raiz;
+    return true;
+}
+
 bool DwindleTree::remove(quintptr hwnd)
 {
     const int i = leafIndex(hwnd);

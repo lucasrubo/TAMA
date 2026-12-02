@@ -19,6 +19,7 @@ struct HyprDispatch
         ToggleSpecial,     // togglespecialworkspace <nome>
         Dpms,              // dpms on|off
         FocusAlone,        // focusalone address:0x<hex> (extensão: foca e minimiza as outras encaixadas)
+        MoveWindow,        // movewindow l|r|u|d (a ativa; number = 0 esq, 1 dir, 2 cima, 3 baixo)
     } kind = Unknown;
     int number = 0;
     quintptr window = 0; // address:0x<hex>; 0 = janela ativa

@@ -1026,6 +1026,19 @@ bool HyprBackend::dispatch(const QString &request)
         });
         return true;
     }
+    case HyprDispatch::MoveWindow: {
+        // Win+seta: a janela ativa encaixada troca com a vizinha naquela direção. Fora do tiling
+        // (solta, tiling desligado, nenhuma ativa) a seta volta pro Windows: encaixe nativo.
+        if (!m_tiling || !m_active || !m_tiling->isTiled(m_active)) {
+            m_sys->forwardWinArrow(qBound(0, d.number, 3));
+            return true;
+        }
+        static const DropSide dirs[] = {DropSide::Left, DropSide::Right, DropSide::Top, DropSide::Bottom};
+        const bool moved = m_tiling->moveDirection(m_active, dirs[qBound(0, d.number, 3)]);
+        if (moved)
+            kickAnimation();
+        return moved;
+    }
     case HyprDispatch::Workspace:
     case HyprDispatch::WorkspaceRelative:
     case HyprDispatch::MoveToWorkspace:

@@ -538,6 +538,10 @@ private slots:
         QTest::newRow("togglefloating sem endereço") << "togglefloating" << int(HyprDispatch::ToggleFloating) << 0
                                                     << 0ull << "";
         QTest::newRow("dpms off") << "dpms off" << int(HyprDispatch::Dpms) << 0 << 0ull << "off";
+        QTest::newRow("movewindow l") << "movewindow l" << int(HyprDispatch::MoveWindow) << 0 << 0ull << "l";
+        QTest::newRow("movewindow d") << "movewindow d" << int(HyprDispatch::MoveWindow) << 3 << 0ull << "d";
+        QTest::newRow("movewindow x") << "movewindow x" << int(HyprDispatch::Unknown) << 0 << 0ull << "x";
+        QTest::newRow("movewindow sem direção") << "movewindow" << int(HyprDispatch::Unknown) << 0 << 0ull << "";
         QTest::newRow("workspace abc") << "workspace abc" << int(HyprDispatch::Unknown) << 0 << 0ull << "abc";
         QTest::newRow("lixo") << "lixo" << int(HyprDispatch::Unknown) << 0 << 0ull << "";
         QTest::newRow("endereço inválido") << "killwindow address:0xzz" << int(HyprDispatch::Unknown) << 0 << 0ull

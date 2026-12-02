@@ -250,6 +250,23 @@ private slots:
         QCOMPARE(dropZone(tile, QPoint(260, 400)).value(), DropSide::Left);
     }
 
+    void insert_at_edge_takes_full_side()
+    {
+        DwindleTree t;
+        const QRect area(0, 0, 1000, 800);
+        t.insert(1, 0, area);
+        t.insert(2, 1, area); // 1 | 2
+        QVERIFY(t.insertAtEdge(3, DropSide::Top));
+        const QHash<quintptr, QRect> lay = t.layout(area, 10);
+        QCOMPARE(lay.value(3), QRect(0, 0, 1000, 395)); // linha inteira em cima
+        QVERIFY(lay.value(1).top() >= 405);              // o resto fica embaixo
+        QVERIFY(lay.value(2).top() >= 405);
+        QVERIFY(!t.insertAtEdge(3, DropSide::Left)); // já está
+        DwindleTree empty;
+        QVERIFY(empty.insertAtEdge(9, DropSide::Left));
+        QCOMPARE(empty.layout(area, 10).value(9), area);
+    }
+
     void replace_keeps_slot()
     {
         DwindleTree t;
