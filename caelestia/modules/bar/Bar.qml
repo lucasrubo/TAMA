@@ -89,11 +89,8 @@ ColumnLayout {
             popouts.currentName = "calendar";
             popouts.currentCenter = Qt.binding(() => (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y);
             popouts.hasCurrent = true;
-        } else if (id === "activeWindow" && Config.bar.popouts.activeWindow && Config.bar.activeWindow.showOnHover) {
-            popouts.currentName = id.toLowerCase();
-            popouts.currentCenter = (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y ?? 0;
-            popouts.hasCurrent = true;
         }
+        // Tamashi v2: a aba ativa não abre popout; a lista de janelas é só do hover das workspaces
     }
 
     function handleWheel(y: real, angleDelta: point): void {

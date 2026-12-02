@@ -33,27 +33,13 @@ PageBase {
             onToggled: GlobalConfig.bar.activeWindow.compact = checked
         }
 
+        // Tamashi v2: "Show on hover" e "Popout on hover" saíram: a aba ativa não abre mais
+        // popout; a lista de janelas fica em Workspaces → "Windows on hover"
         ToggleRow {
+            last: true
             text: Tr.trCtx("Inverted", "taskbar active window: swap the title and class order")
             checked: Config.bar.activeWindow.inverted
             onToggled: GlobalConfig.bar.activeWindow.inverted = checked
-        }
-
-        ToggleRow {
-            text: Tr.tr("Show on hover")
-            subtext: Tr.tr("Only show the active window title while hovering")
-            checked: Config.bar.activeWindow.showOnHover
-            onToggled: GlobalConfig.bar.activeWindow.showOnHover = checked
-        }
-
-        ToggleRow {
-            last: true
-            // Tamashi v2: só o hover na aba ativa (bar.popouts.activeWindow); o das workspaces
-            // fica em Workspaces → "Windows on hover" (bar.workspaces.windowsOnHover)
-            text: Tr.tr("Popout on hover")
-            subtext: Tr.tr("Hovering the active window lists its workspace's open windows")
-            checked: Config.bar.popouts.activeWindow
-            onToggled: GlobalConfig.bar.popouts.activeWindow = checked
         }
     }
 }

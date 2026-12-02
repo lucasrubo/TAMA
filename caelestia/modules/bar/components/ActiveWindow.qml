@@ -49,31 +49,8 @@ Item {
     implicitWidth: Math.max(icon.implicitWidth, current.implicitHeight)
     implicitHeight: icon.implicitHeight + current.implicitWidth + current.anchors.topMargin
 
-    Loader {
-        asynchronous: true
-        anchors.fill: parent
-        active: !Config.bar.activeWindow.showOnHover
-
-        sourceComponent: MouseArea {
-            cursorShape: Qt.PointingHandCursor
-            hoverEnabled: true
-            onPositionChanged: {
-                const popouts = root.bar.popouts;
-                if (popouts.hasCurrent && popouts.currentName !== "activewindow")
-                    popouts.hasCurrent = false;
-            }
-            onClicked: {
-                const popouts = root.bar.popouts;
-                if (popouts.hasCurrent) {
-                    popouts.hasCurrent = false;
-                } else {
-                    popouts.currentName = "activewindow";
-                    popouts.currentCenter = root.mapToItem(root.bar, 0, root.implicitHeight / 2).y;
-                    popouts.hasCurrent = true;
-                }
-            }
-        }
-    }
+    // Tamashi v2: a aba ativa não abre popout (nem clique nem hover). A lista de janelas
+    // foi para o hover das workspaces (bar.workspaces.windowsOnHover). Ver caelestia/PATCHES.md.
 
     // Tamashi v2: o ícone do próprio app (o da barra do Windows, pelo HWND), pequeno; sem
     // janela ativa fica o ícone de área de trabalho (ver caelestia/PATCHES.md).

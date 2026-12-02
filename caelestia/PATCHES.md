@@ -368,7 +368,7 @@ A config do Lucas virou o padrão de quem instala:
 - Network: interruptor do Wi-Fi (`WinToggles.set("wifi")`), lista das placas com fio e das redes ao alcance (`WinToggles.networks`, conectadas primeiro; clicar num Wi-Fi conecta/desconecta, o que pede senha abre `ms-availablenetworks:`), "Refresh", e atalhos para a lista de redes, a VPN (`ms-settings:network-vpn`) e as configurações de rede do Windows. A seção de VPN do Caelestia saiu (o serviço `VPN` é do Linux).
 - Connected devices: interruptor do Bluetooth (desligado quando o PC não tem a API de rádio), aparelhos pareados (`WinToggles.bluetoothDevices`; os de áudio conectam/desconectam no clique), "Pair new device" pelo `DevicePairingWizard.exe` e as configurações de Bluetooth do Windows. "Discoverable" e "Pairable" saíram (o Windows não expõe isso).
 - As sub-páginas antigas (detalhes de rede, VPN, pareamento) continuam no `PageCompRegistry`, mas nenhuma página as abre.
-- (2026-12-01) Cada hover tem o seu interruptor: Workspaces → "Windows on hover" (`bar.workspaces.windowsOnHover`) e Active window → "Popout on hover" (`bar.popouts.activeWindow`, só a aba ativa). A 2.2.4 tinha posto uma cópia do primeiro em Active window, que mudava os dois juntos; saiu.
+- (2026-12-01) A aba ativa não abre mais popout (nem clique nem hover): `ActiveWindow.qml` perdeu a MouseArea do clique e `Bar.qml` o ramo `activeWindow` do hover. A lista de janelas é só do hover das workspaces (Workspaces → "Windows on hover", `bar.workspaces.windowsOnHover`). Os interruptores "Show on hover" e "Popout on hover" saíram da página Active window (`bar.activeWindow.showOnHover` e `bar.popouts.activeWindow` ficam no config sem uso).
 
 ## Barra: aba ativa compacta mostra o nome do app (2026-12-01)
 
