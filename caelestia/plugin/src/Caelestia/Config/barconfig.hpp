@@ -108,6 +108,7 @@ class BarClock : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, showIcon, false) // Tamashi v2: sem o ícone de calendário (PATCHES.md)
     CONFIG_PROPERTY(bool, showSeconds, false)
     CONFIG_PROPERTY(QString, alignment, u"bottom"_s) // Tamashi v2: "top" | "center" | "bottom"
+    CONFIG_PROPERTY(bool, calendarOnHover, true) // Tamashi v2: o hover no relógio abre o calendário
 };
 
 class BarConfig : public settings::ObjectNode {

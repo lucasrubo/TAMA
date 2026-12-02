@@ -119,6 +119,12 @@ Item {
             sourceComponent: KbLayout {}
         }
 
+        // Tamashi v2: calendário no hover do relógio (bar.clock.calendarOnHover)
+        Popout {
+            name: "calendar"
+            sourceComponent: CalendarPopout {}
+        }
+
         Popout {
             name: "lockstatus"
             sourceComponent: LockStatus {}

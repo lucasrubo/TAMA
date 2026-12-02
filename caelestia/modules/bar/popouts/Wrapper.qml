@@ -97,7 +97,8 @@ Item {
     }
 
     Binding {
-        when: root.isDetached || (root.hasCurrent && root.currentName === "wirelesspassword")
+        // Tamashi v2: o calendário também recebe teclado (campos de evento)
+        when: root.isDetached || (root.hasCurrent && (root.currentName === "wirelesspassword" || root.currentName === "calendar"))
 
         target: QsWindow.window
         property: "WlrLayershell.keyboardFocus"

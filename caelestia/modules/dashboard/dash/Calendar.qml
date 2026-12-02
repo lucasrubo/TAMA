@@ -16,6 +16,11 @@ CustomMouseArea {
 
     required property ScreenState screenState
 
+    // Tamashi v2: eventos locais (CalendarEvents). Os dias com evento ganham um ponto; com
+    // showEvents, clicar num dia escolhe o dia e a lista embaixo mostra, cria e apaga eventos.
+    property bool showEvents: false
+    property date selectedDate: new Date()
+
     property date currentDate: screenState.dashboardDate
     readonly property int currMonth: currentDate.getMonth()
     readonly property int currYear: currentDate.getFullYear()
@@ -197,9 +202,44 @@ CustomMouseArea {
                     id: dayItem
 
                     required property var model
+                    readonly property string key: CalendarEvents.keyFor(model.date)
+                    readonly property bool hasEvents: CalendarEvents.events.some(e => e.date === key)
+                    readonly property bool selected: root.showEvents && !model.today && key === CalendarEvents.keyFor(root.selectedDate)
 
                     implicitWidth: implicitHeight
                     implicitHeight: text.implicitHeight + Tokens.padding.small
+
+                    // Tamashi v2: dia escolhido (o de hoje já tem o indicador)
+                    StyledRect {
+                        anchors.centerIn: parent
+                        implicitWidth: Math.max(parent.width, parent.height)
+                        implicitHeight: implicitWidth
+                        radius: Tokens.rounding.full
+                        color: "transparent"
+                        border.width: 1
+                        border.color: Colours.palette.m3primary
+                        visible: dayItem.selected
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: root.showEvents
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.selectedDate = dayItem.model.date
+                    }
+
+                    // Tamashi v2: ponto nos dias com evento
+                    StyledRect {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: -1
+                        implicitWidth: 4
+                        implicitHeight: 4
+                        radius: Tokens.rounding.full
+                        color: dayItem.model.today ? Colours.palette.m3onPrimary : Colours.palette.m3primary
+                        visible: dayItem.hasEvents
+                        opacity: dayItem.model.month === grid.month ? 1 : 0.4
+                    }
 
                     StyledText {
                         id: text
@@ -253,6 +293,122 @@ CustomMouseArea {
                     source: grid
                     sourceColor: Colours.palette.m3onSurface
                     colorizationColor: Colours.palette.m3onPrimary
+                }
+            }
+        }
+
+        // Tamashi v2: eventos do dia escolhido (CalendarEvents)
+        Loader {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+            active: root.showEvents
+            visible: active
+
+            sourceComponent: ColumnLayout {
+                id: eventsColumn
+
+                spacing: Tokens.spacing.small
+
+                readonly property var dayEvents: {
+                    CalendarEvents.events; // reavalia quando a lista muda
+                    return CalendarEvents.eventsOn(root.selectedDate);
+                }
+
+                function addEvent(): void {
+                    if (!titleField.text.trim())
+                        return;
+                    CalendarEvents.add(root.selectedDate, timeField.valid ? timeField.text : "", titleField.text);
+                    titleField.text = "";
+                    timeField.text = "";
+                }
+
+                StyledRect {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: Colours.palette.m3outlineVariant
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: root.selectedDate.toLocaleDateString(Tr.locale, "dddd, d MMMM")
+                    color: Colours.palette.m3primary
+                    font: Tokens.font.body.builders.small.weight(Font.Medium).capitalisation(Font.Capitalize).build()
+                    elide: Text.ElideRight
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: eventsColumn.dayEvents.length === 0
+                    text: Tr.tr("No events")
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.body.small
+                }
+
+                Repeater {
+                    model: eventsColumn.dayEvents
+
+                    RowLayout {
+                        id: eventRow
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing.small
+
+                        StyledText {
+                            text: eventRow.modelData.time || Tr.trCtx("All day", "calendar event without a time")
+                            color: Colours.palette.m3tertiary
+                            font: Tokens.font.label.small
+                        }
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: eventRow.modelData.title
+                            font: Tokens.font.body.small
+                            elide: Text.ElideRight
+                        }
+
+                        IconButton {
+                            icon: "delete"
+                            type: IconButton.Text
+                            padding: Tokens.padding.extraSmall
+                            onClicked: CalendarEvents.remove(eventRow.modelData.id)
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+
+                    StyledTextField {
+                        id: timeField
+
+                        Layout.preferredWidth: 72
+                        verticalPadding: Tokens.padding.small
+                        horizontalPadding: Tokens.padding.medium
+                        placeholderText: "HH:mm"
+                        validate: /^([01]?\d|2[0-3]):[0-5]\d$/
+                        isError: !valid
+                        onAccepted: titleField.forceActiveFocus()
+                    }
+
+                    StyledTextField {
+                        id: titleField
+
+                        Layout.fillWidth: true
+                        verticalPadding: Tokens.padding.small
+                        horizontalPadding: Tokens.padding.medium
+                        placeholderText: Tr.tr("New event")
+                        onAccepted: eventsColumn.addEvent()
+                    }
+
+                    IconButton {
+                        icon: "add"
+                        type: IconButton.Tonal
+                        disabled: !titleField.text.trim()
+                        onClicked: eventsColumn.addEvent()
+                    }
                 }
             }
         }

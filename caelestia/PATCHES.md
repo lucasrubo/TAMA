@@ -373,3 +373,10 @@ A config do Lucas virou o padrão de quem instala:
 ## Barra: aba ativa compacta mostra o nome do app (2026-12-01)
 
 - `modules/bar/components/ActiveWindow.qml`: com `bar.activeWindow.compact`, o texto é o nome do app no menu Iniciar (`DesktopEntries.heuristicLookup` com a `class` da janela, que é o exe ou o AUMID, igual ao `startupClass`). Antes pegava o último pedaço do título depois de " - ", e no Windows isso falha (ex.: "GitHub - repo: descrição" mostrava "repo: descrição"). Sem app no menu Iniciar, volta ao pedaço do título e, por fim, ao nome do exe.
+
+## Barra: calendário no hover do relógio (2026-12-01)
+
+- `plugin/src/Caelestia/Config/barconfig.hpp`: `bar.clock.calendarOnHover` (padrão ligado).
+- `modules/bar/popouts/CalendarPopout.qml` (novo) mostra o `Calendar` do dashboard (`modules/dashboard/dash`) com o `ScreenState` da tela (`ShellState.forScreen`), sempre aberto no mês atual. `Content.qml` registra o popout `calendar` e `Bar.qml` abre ele no hover do relógio, centrado no relógio.
+- `modules/nexus/pages/panels/taskbar/BarClock.qml`: interruptor "Calendar on hover".
+- Eventos locais (2026-12-01): `services/CalendarEvents.qml` (novo) guarda os eventos em `<state>/calendar-events.json` (`[{id, date: "yyyy-MM-dd", time: "HH:mm" ou "", title}]`), sem sincronizar com nada. No `modules/dashboard/dash/Calendar.qml` os dias com evento ganham um ponto (também no dashboard); com `showEvents` (só no popout), clicar num dia escolhe o dia e embaixo aparecem os eventos dele, com hora opcional, um campo para criar e uma lixeira em cada um. O `Wrapper.qml` dos popouts dá teclado ao popout `calendar`, como já dava ao da senha do Wi-Fi.

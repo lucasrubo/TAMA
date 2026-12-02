@@ -63,10 +63,18 @@ PageBase {
         }
 
         ToggleRow {
-            last: true
             text: Tr.tr("Show seconds")
             checked: Config.bar.clock.showSeconds
             onToggled: GlobalConfig.bar.clock.showSeconds = checked
+        }
+
+        ToggleRow {
+            last: true
+            // Tamashi v2: bar.clock.calendarOnHover
+            text: Tr.tr("Calendar on hover")
+            subtext: Tr.tr("Hovering the clock shows the calendar")
+            checked: Config.bar.clock.calendarOnHover
+            onToggled: GlobalConfig.bar.clock.calendarOnHover = checked
         }
     }
 }
