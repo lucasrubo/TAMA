@@ -157,6 +157,8 @@ private:
     QTimer m_slow;
     QTimer m_stateTimer; // 400 ms: grava o estado de opacidade do tiling (no máximo uma vez)
     QTimer m_animTimer; // 16 ms: passos da animação do tiling enquanto houver
+    QTimer m_previewTimer; // 30 ms: preview do arrasto do tiling enquanto uma janela é arrastada
+    QPoint m_dragStartCursor;
     bool m_inFlight = false;
     bool m_pending = false;
     bool m_warnedSlow = false;

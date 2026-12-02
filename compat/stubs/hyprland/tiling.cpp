@@ -151,6 +151,18 @@ bool DwindleTree::swap(quintptr a, quintptr b)
     return true;
 }
 
+bool DwindleTree::replace(quintptr from, quintptr to)
+{
+    const int i = leafIndex(from);
+    if (i < 0 || leafIndex(to) >= 0)
+        return false;
+    m_nodes[i].hwnd = to;
+    const qsizetype at = m_order.indexOf(from);
+    if (at >= 0)
+        m_order[at] = to;
+    return true;
+}
+
 void DwindleTree::collect(int i, QList<quintptr> &out) const
 {
     const Node &n = m_nodes[i];
@@ -298,7 +310,9 @@ std::optional<DropSide> dropZone(const QRect &tile, QPoint cursor)
 {
     if (tile.width() <= 0 || tile.height() <= 0)
         return std::nullopt;
-    constexpr double kBand = 0.25;
+    // Miolo (troca) = os 40% do meio nos dois eixos; o resto divide pelo lado mais perto. Com
+    // 25% a faixa era estreita e quase todo soltar virava troca.
+    constexpr double kBand = 0.30;
     // Distância proporcional (0 = na borda, 0.5 = no centro) a cada borda.
     const double l = double(cursor.x() - tile.left()) / tile.width();
     const double r = double(tile.left() + tile.width() - cursor.x()) / tile.width();

@@ -46,6 +46,13 @@ public:
     void noteMinimizing(quintptr hwnd);
     void moveSizeStarted(quintptr hwnd);
     void moveSizeEnded(quintptr hwnd);          // guarda sys->cursorPos(); decide na próxima apply
+    // Preview do arrasto: onde a janela sendo arrastada (não redimensionada) ficaria se fosse
+    // solta com o cursor em `cursor`; a mesma decisão que o soltar usa. Inválido = nada sendo
+    // arrastado (ou redimensionando). Solta fora de um tile = a vaga dela.
+    QRect dropPreview(QPoint cursor);
+    // Tempo que uma janela recém-solta (e a trocada com ela) fica na árvore escolhida mesmo
+    // com a varredura ainda mostrando o monitor antigo.
+    static constexpr int kDropGraceMs = 1500;
     // Animação: janela já na tela que muda de alvo desliza em kAnimMs (ease-out cúbico). Quem
     // chama roda tick() num timer de ~16 ms enquanto animating().
     void setClock(std::function<qint64()> nowMs);
@@ -85,6 +92,17 @@ private:
     };
     qint64 now() const;
 
+    // Destino de um soltar: tile `target` da árvore `key`; `side` vazio = troca com ele.
+    struct DropPlan {
+        QString key;
+        quintptr target = 0;
+        std::optional<DropSide> side;
+    };
+    std::optional<DropPlan> planDrop(quintptr hwnd, QPoint cursor) const;
+    QHash<QString, DwindleTree> simulateDrop(quintptr hwnd, const DropPlan &plan);
+    void applyDrop(quintptr hwnd, const DropPlan &plan);
+    void clearDrag();
+
     QList<quintptr> run();
     bool eligible(const WindowInfo &w, const WState &st);
     void leaveTree(quintptr hwnd, WState &st);
@@ -104,6 +122,14 @@ private:
     QSet<quintptr> m_moving;
     QHash<quintptr, QSize> m_moveStart;   // tamanho ao começar a arrastar/redimensionar
     QHash<quintptr, QPoint> m_endPending; // fim já avisado; cursor no momento; decide na próxima apply
+    QHash<quintptr, qint64> m_keyGrace;   // recém-solta → até quando ignora o monitor da varredura
+    QSet<quintptr> m_resizing;            // agarrada pela borda (cursor perto da borda ao começar): sem preview
+    // Arrasto em curso: o plano mostrado (o soltar usa ele) e as árvores do layout simulado, que
+    // o posicionamento usa no lugar das reais até o soltar.
+    std::optional<DropPlan> m_curPlan;
+    bool m_previewActive = false; // houve preview neste arrasto (o soltar segue m_curPlan)
+    QHash<QString, DwindleTree> m_previewTrees;
+    QString m_previewPlan; // plano do preview atual ("" = nenhum)
     QHash<quintptr, qint64> m_minimizing; // minimizar pedido → prazo (ms) para a varredura confirmar
     QHash<quintptr, Anim> m_anim; // janelas deslizando até o alvo
     std::function<qint64()> m_clock;

@@ -294,6 +294,8 @@ QList<quintptr> TilingManager::run()
         m_moving.remove(it.key());
         m_moveStart.remove(it.key());
         m_endPending.remove(it.key());
+        m_keyGrace.remove(it.key());
+        m_resizing.remove(it.key());
         m_anim.remove(it.key());
         m_minimizing.remove(it.key());
         const bool wasTranslucent = it->alpha != 255; // fechou: nunca manda trabalho a um HWND morto
@@ -319,7 +321,12 @@ QList<quintptr> TilingManager::run()
         probe.hasCaption = true;
         probe.resizable = true;
         probe.topmost = false;
-        if (!eligible(probe, st) || keyFor(w) != st.key)
+        // Arrastando (ou recém-solta): o monitor da varredura muda no meio do caminho, mas a
+        // janela segue na árvore dela até o soltar decidir. Antes ela pulava de árvore no meio
+        // do arrasto e os tiles dos dois monitores se mexiam embaixo do cursor.
+        const bool holdKey = m_moving.contains(w.hwnd) || m_endPending.contains(w.hwnd)
+                             || m_keyGrace.value(w.hwnd, 0) > now();
+        if (!eligible(probe, st) || (keyFor(w) != st.key && !holdKey))
             leaveTree(w.hwnd, st);
     }
 
@@ -371,22 +378,23 @@ QList<quintptr> TilingManager::run()
         const auto t = m_trees.find(sit->key);
         if (resized && t != m_trees.end())
             t->tree.resizeLeaf(h, sit->info.rect, usable(sit->info.monitor), kGapIn);
+        // Arrastada: o tile sob o cursor (em qualquer monitor da área virtual atual) decide;
+        // faixa da borda divide o alvo naquele lado, miolo troca as duas, fora volta pra vaga.
         if (!resized && t != m_trees.end()) {
-            for (quintptr o : t->tree.leaves()) {
-                const QRect tile = m_state.value(o).target;
-                if (o != h && tile.contains(cur)) {
-                    // Faixa da borda: divide o alvo naquele lado; miolo: troca as duas.
-                    if (const auto zone = dropZone(tile, cur)) {
-                        t->tree.remove(h);
-                        if (!t->tree.insertBeside(h, o, *zone))
-                            t->tree.insert(h, o, usable(sit->info.monitor));
-                    } else {
-                        t->tree.swap(h, o);
-                    }
-                    break;
-                }
-            }
+            // Com preview: vale o que estava na tela (o último plano mostrado).
+            const auto plan = m_previewActive ? m_curPlan : planDrop(h, cur);
+            static const char *const sides[] = {"esquerda", "direita", "cima", "baixo"};
+            qInfo("[Tiling] soltou 0x%llx em %d,%d: %s", qulonglong(h), cur.x(), cur.y(),
+                  !plan        ? "volta pra vaga"
+                  : plan->side ? qPrintable(QStringLiteral("divide 0x%1 (%2)")
+                                                .arg(qulonglong(plan->target), 0, 16)
+                                                .arg(QLatin1String(sides[int(*plan->side)])))
+                               : qPrintable(QStringLiteral("troca com 0x%1").arg(qulonglong(plan->target), 0, 16)));
+            if (plan)
+                applyDrop(h, *plan);
         }
+        clearDrag(); // o layout real já é o do preview
+        m_keyGrace.insert(h, this->now() + kDropGraceMs); // `now` aqui é o tamanho
         sit->target = QRect(); // força o novo pedido: volta ao tile
         sit->tries = 0;
     }
@@ -419,7 +427,12 @@ QList<quintptr> TilingManager::run()
             liveResize = true;
     }
 
-    // Layout das árvores da área atual.
+    // Ninguém mais sendo arrastado (fechou no meio, ou o soltar já foi decidido): sem preview.
+    if (m_moving.isEmpty() && m_endPending.isEmpty())
+        clearDrag();
+
+    // Layout das árvores da área atual. Arrastando: as árvores do preview (as outras janelas já
+    // abrem espaço onde a arrastada vai cair).
     for (auto it = m_trees.begin(); it != m_trees.end(); ++it) {
         TreeEntry &e = it.value();
         if (!m_cur.isEmpty() && e.desktop != m_cur)
@@ -427,11 +440,13 @@ QList<quintptr> TilingManager::run()
         const QRect area = usable(e.monitor);
         if (!area.isValid())
             continue;
+        const auto pv = m_previewTrees.find(it.key());
+        DwindleTree *shown = pv != m_previewTrees.end() ? &pv.value() : &e.tree;
         bool again = true;
         while (again) {
             again = false;
-            const QHash<quintptr, QRect> lay = e.tree.layout(area, kGapIn);
-            for (quintptr h : e.tree.leaves()) {
+            const QHash<quintptr, QRect> lay = shown->layout(area, kGapIn);
+            for (quintptr h : shown->leaves()) {
                 WState &st = m_state[h];
                 const QRect target = lay.value(h);
                 if (!target.isValid())
@@ -486,6 +501,8 @@ QList<quintptr> TilingManager::run()
                                  qulonglong(h));
                         st.refused = true;
                         e.tree.remove(h);
+                        if (shown != &e.tree)
+                            shown->remove(h);
                         st.inTree = false;
                         st.target = QRect();
                         restoreOpacity(st);
@@ -580,6 +597,163 @@ void TilingManager::moveSizeStarted(quintptr hwnd)
     m_anim.remove(hwnd);
     m_moveStart.insert(hwnd, start);
     m_endPending.remove(hwnd);
+    // Cursor na borda da janela ao agarrar = redimensionar (o preview não aparece). A barra de
+    // título fica a mais de kEdge px da borda de cima.
+    constexpr int kEdge = 8;
+    const QRect at = an != m_anim.constEnd() ? an->cur : st.target.isValid() ? st.target : st.info.rect;
+    const QPoint c = m_sys->cursorPos();
+    const bool onEdge = at.isValid() && at.contains(c)
+        && (c.x() - at.left() < kEdge || at.right() - c.x() < kEdge || c.y() - at.top() < kEdge
+            || at.bottom() - c.y() < kEdge);
+    if (onEdge)
+        m_resizing.insert(hwnd);
+    else
+        m_resizing.remove(hwnd);
+    // O mapa das zonas: os tiles da área virtual atual como estão agora.
+    clearDrag();
+    qInfo("[Tiling] agarrou 0x%llx (%s) cursor %d,%d%s", qulonglong(hwnd), qPrintable(st.info.cls), c.x(), c.y(),
+          onEdge ? " [borda: redimensionar]" : "");
+    for (auto t = m_trees.constBegin(); t != m_trees.constEnd(); ++t) {
+        if (!m_cur.isEmpty() && t->desktop != m_cur)
+            continue;
+        for (quintptr o : t->tree.leaves()) {
+            const WState &os = m_state.value(o);
+            const QRect r = os.target;
+            qInfo("[Tiling]   tile 0x%llx %s \"%s\" alvo %d,%d %dx%d real %d,%d %dx%d%s%s", qulonglong(o),
+                  qPrintable(os.info.cls), qPrintable(os.info.title.left(40)), r.x(), r.y(), r.width(), r.height(),
+                  os.info.rect.x(), os.info.rect.y(), os.info.rect.width(), os.info.rect.height(),
+                  os.info.minimized ? " [min]" : "", os.info.shellHidden ? " [oculta]" : "");
+        }
+    }
+}
+
+void TilingManager::clearDrag()
+{
+    m_curPlan.reset();
+    m_previewActive = false;
+    m_previewTrees.clear();
+    m_previewPlan.clear();
+}
+
+// O tile sob o cursor, onde ele está na tela agora (durante o arrasto, o alvo do preview:
+// as outras janelas já abriram espaço). Fora de qualquer tile = nenhum.
+std::optional<TilingManager::DropPlan> TilingManager::planDrop(quintptr hwnd, QPoint cursor) const
+{
+    const auto sit = m_state.constFind(hwnd);
+    if (sit == m_state.constEnd() || !sit->inTree)
+        return std::nullopt;
+    for (auto t = m_trees.constBegin(); t != m_trees.constEnd(); ++t) {
+        if (!m_cur.isEmpty() && t->desktop != m_cur)
+            continue;
+        for (quintptr o : t->tree.leaves()) {
+            if (o == hwnd)
+                continue;
+            const QRect tile = m_state.value(o).target;
+            if (tile.isValid() && tile.contains(cursor))
+                return DropPlan{t.key(), o, dropZone(tile, cursor)};
+        }
+    }
+    return std::nullopt;
+}
+
+// As árvores como ficam depois do soltar (só as que mudam). O preview ao vivo e o soltar usam
+// esta mesma conta, então o que aparece durante o arrasto é o que fica.
+QHash<QString, DwindleTree> TilingManager::simulateDrop(quintptr hwnd, const DropPlan &plan)
+{
+    QHash<QString, DwindleTree> out;
+    const QString fromKey = m_state.value(hwnd).key;
+    const auto from = m_trees.constFind(fromKey);
+    const auto to = m_trees.constFind(plan.key);
+    if (from == m_trees.constEnd() || to == m_trees.constEnd())
+        return out;
+    if (plan.side) {
+        DwindleTree src = from->tree;
+        src.remove(hwnd);
+        DwindleTree dst = fromKey == plan.key ? src : to->tree;
+        if (!dst.insertBeside(hwnd, plan.target, *plan.side))
+            dst.insert(hwnd, plan.target, usable(to->monitor));
+        if (fromKey != plan.key)
+            out.insert(fromKey, src);
+        out.insert(plan.key, dst);
+    } else if (fromKey == plan.key) {
+        DwindleTree t = from->tree;
+        t.swap(hwnd, plan.target);
+        out.insert(fromKey, t);
+    } else {
+        // Troca entre monitores: cada uma fica na vaga da outra.
+        DwindleTree src = from->tree;
+        DwindleTree dst = to->tree;
+        src.replace(hwnd, plan.target);
+        dst.replace(plan.target, hwnd);
+        out.insert(fromKey, src);
+        out.insert(plan.key, dst);
+    }
+    return out;
+}
+
+void TilingManager::applyDrop(quintptr hwnd, const DropPlan &plan)
+{
+    const QHash<QString, DwindleTree> sim = simulateDrop(hwnd, plan);
+    if (sim.isEmpty())
+        return;
+    WState &st = m_state[hwnd];
+    const QString fromKey = st.key;
+    for (auto it = sim.constBegin(); it != sim.constEnd(); ++it)
+        m_trees[it.key()].tree = it.value();
+    if (fromKey != plan.key) {
+        st.key = plan.key;
+        if (!plan.side) {
+            WState &other = m_state[plan.target];
+            other.key = fromKey;
+            other.tries = 0;
+            m_keyGrace.insert(plan.target, now() + kDropGraceMs);
+        }
+    }
+}
+
+// Arrasto: as outras janelas vão para o layout simulado (deslizam ao vivo) e devolve onde a
+// arrastada vai ficar. Inválido = nada sendo arrastado (ou redimensionando).
+QRect TilingManager::dropPreview(QPoint cursor)
+{
+    if (m_inert)
+        return {};
+    for (quintptr h : std::as_const(m_moving)) {
+        const auto sit = m_state.constFind(h);
+        if (sit == m_state.constEnd() || !sit->inTree || !m_moveStart.contains(h) || m_resizing.contains(h))
+            continue;
+        const QSize start = m_moveStart.value(h);
+        const QSize size = sit->info.rect.size();
+        if (std::abs(size.width() - start.width()) > 2 || std::abs(size.height() - start.height()) > 2)
+            continue; // redimensionando pela borda
+        // Onde a arrastada fica com o plano atual: no layout simulado (ou na vaga dela).
+        const auto slotFor = [&](const std::optional<DropPlan> &p) -> QRect {
+            const QString key = p ? p->key : sit->key;
+            const auto t = m_trees.constFind(key);
+            if (t == m_trees.constEnd())
+                return {};
+            const auto pt = m_previewTrees.constFind(key);
+            const DwindleTree &tree = pt != m_previewTrees.constEnd() ? pt.value() : t->tree;
+            return tree.layout(usable(t->monitor), kGapIn).value(h);
+        };
+        // Cursor no espaço que já abriu pra ela: o plano fica (as outras saíram dali; reler as
+        // zonas agora faria o destino ir e voltar). Senão: o tile sob o cursor, onde está na tela.
+        const QRect slot = slotFor(m_curPlan);
+        const std::optional<DropPlan> plan = m_previewActive && slot.contains(cursor) ? m_curPlan : planDrop(h, cursor);
+        m_previewActive = true;
+        m_curPlan = plan;
+        const QString planId = plan ? QStringLiteral("%1|%2|%3").arg(plan->key).arg(plan->target).arg(plan->side ? int(*plan->side) : -1)
+                                    : QString();
+        if (planId != m_previewPlan) {
+            m_previewPlan = planId;
+            m_previewTrees = plan ? simulateDrop(h, *plan) : QHash<QString, DwindleTree>{};
+            run(); // as outras deslizam já para o layout novo (a arrastada fica com o usuário)
+            qInfo("[Tiling] preview cursor %d,%d: %s", cursor.x(), cursor.y(),
+                  plan ? qPrintable(QStringLiteral("alvo 0x%1 lado %2").arg(qulonglong(plan->target), 0, 16).arg(plan->side ? int(*plan->side) : -1))
+                       : "vaga original");
+        }
+        return slotFor(plan);
+    }
+    return {};
 }
 
 // Só marca o fim; a decisão (arrastou ou redimensionou) fica para a próxima apply(), que já
@@ -588,6 +762,7 @@ void TilingManager::moveSizeEnded(quintptr hwnd)
 {
     if (m_inert || !m_moving.remove(hwnd))
         return;
+    m_resizing.remove(hwnd);
     m_endPending.insert(hwnd, m_sys->cursorPos());
 }
 
@@ -615,6 +790,9 @@ void TilingManager::releaseAll()
     m_moving.clear();
     m_moveStart.clear();
     m_endPending.clear();
+    m_keyGrace.clear();
+    m_resizing.clear();
+    clearDrag();
     m_anim.clear();
     m_minimizing.clear();
     m_inert = true;

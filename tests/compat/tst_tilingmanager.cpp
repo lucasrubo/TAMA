@@ -556,6 +556,136 @@ private slots:
         QCOMPARE(step(s, 2), (QStringList{placeStr(1, left)}));
     }
 
+    // --- preview do arrasto (a mesma decisão do soltar) ---
+
+    void preview_split_matches_drop()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2); // 1 à esquerda, 2 à direita
+        sys->cursor = QPoint(800, 700); // agarra o 1 no miolo
+        m->moveSizeStarted(1);
+        sys->cursor = QPoint(2577, 1350); // faixa de baixo do tile do 2
+        const QRect bottom(10, 745, 3420, 685), top(10, 50, 3420, 685);
+        sys->calls.clear();
+        QCOMPARE(m->dropPreview(sys->cursor), bottom);
+        // Ao vivo: o 2 já sobe para a metade de cima; a arrastada não recebe place.
+        QVERIFY(sys->calls.contains(placeStr(2, top)));
+        QVERIFY(sys->calls.filter(QStringLiteral("place 0x1 ")).isEmpty());
+        settle(s, sys->calls);
+        // De novo no mesmo lugar: nada muda.
+        sys->calls.clear();
+        m->dropPreview(sys->cursor);
+        QVERIFY(sys->calls.filter(QStringLiteral("place ")).isEmpty());
+        m->moveSizeEnded(1);
+        const QStringList c = step(s, 2);
+        QVERIFY(c.contains(placeStr(1, bottom)));
+        QVERIFY(c.filter(QStringLiteral("place 0x2 ")).isEmpty()); // o 2 já estava no lugar
+    }
+
+    // As zonas seguem onde as janelas estão na tela; sobre o espaço que abriu, o plano fica.
+    void preview_zones_follow_screen_and_hold_in_slot()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2);
+        sys->cursor = QPoint(800, 700);
+        m->moveSizeStarted(1);
+        sys->calls.clear();
+        QCOMPARE(m->dropPreview(QPoint(2577, 740)), right); // miolo do 2: troca, o 2 vai pra esquerda
+        QVERIFY(sys->calls.contains(placeStr(2, left)));
+        settle(s, sys->calls);
+        // Mesmo cursor, agora no espaço que abriu: continua "troca" (não vai e volta).
+        sys->calls.clear();
+        QCOMPARE(m->dropPreview(QPoint(2577, 740)), right);
+        QVERIFY(sys->calls.filter(QStringLiteral("place ")).isEmpty());
+        // Faixa da esquerda do 2, onde ele está agora: o 1 à esquerda dele, o 2 volta pra direita.
+        QCOMPARE(m->dropPreview(QPoint(100, 700)), left);
+        QVERIFY(sys->calls.contains(placeStr(2, right)));
+        settle(s, sys->calls);
+        // Soltar segue o último plano mostrado.
+        sys->cursor = QPoint(100, 700);
+        m->moveSizeEnded(1);
+        const QStringList c = step(s, 2);
+        QVERIFY(c.contains(placeStr(1, left)));
+        QVERIFY(c.filter(QStringLiteral("place 0x2 ")).isEmpty());
+    }
+
+    void preview_swap_and_snap_back()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2);
+        sys->cursor = QPoint(800, 700);
+        m->moveSizeStarted(1);
+        QCOMPARE(m->dropPreview(QPoint(800, 700)), left);   // sobre a própria vaga
+        QCOMPARE(m->dropPreview(QPoint(2577, 740)), right); // miolo do 2: troca
+        QCOMPARE(m->dropPreview(QPoint(-50, -50)), left);   // fora de tudo: volta
+        QCOMPARE(m->dropPreview(QPoint(800, 700)), left);   // de novo na vaga (o 2 voltou pra direita)
+        m->moveSizeEnded(1);
+        QVERIFY(!m->dropPreview(QPoint(2577, 740)).isValid()); // soltou: sem preview
+    }
+
+    void preview_hidden_when_grabbed_by_border()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2);
+        sys->cursor = QPoint(left.right() - 3, 700); // borda direita do 1: redimensionar
+        m->moveSizeStarted(1);
+        QVERIFY(!m->dropPreview(QPoint(2577, 740)).isValid());
+    }
+
+    // Miolo maior que a faixa antiga de 25%: perto (mas não colado) da borda já divide.
+    void drop_at_30_percent_band_splits()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2);
+        sys->cursor = QPoint(800, 700);
+        m->moveSizeStarted(1);
+        // 28% da altura do tile do 2 a partir de cima: dividia? com 25% era troca
+        const QPoint p(2577, 50 + int(1380 * 0.28));
+        QCOMPARE(m->dropPreview(p), QRect(10, 50, 3420, 685));
+    }
+
+    // Arrastar para outro monitor: a janela fica na árvore dela durante o arrasto (os tiles não
+    // se mexem embaixo do cursor) e, ao soltar, entra no tile sob o cursor no outro monitor.
+    void drag_across_monitors_lands_under_cursor()
+    {
+        sys->workAreas[QStringLiteral("M2")] = QRect(3440, 40, 1920, 1040);
+        WindowInfo w3 = mk(3, QRect(3500, 100, 800, 600));
+        w3.monitor = QStringLiteral("M2");
+        QList<WindowInfo> s{w3, mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2); // M1: 1 à esquerda, 2 à direita; M2: só o 3
+        sys->cursor = QPoint(800, 700);
+        m->moveSizeStarted(1);
+        // No meio do arrasto a varredura já vê o 1 no M2: ninguém se mexe.
+        s[2].monitor = QStringLiteral("M2");
+        s[2].rect = QRect(4800, 300, 1705, 1380);
+        const QStringList mid = step(s, 2);
+        for (const QString &x : mid)
+            QVERIFY2(!x.startsWith(QStringLiteral("place ")), qPrintable(x));
+        sys->cursor = QPoint(5300, 560); // faixa da direita do tile do 3
+        const QRect m2left(3450, 50, 945, 1020), m2right(4405, 50, 945, 1020);
+        sys->calls.clear();
+        QCOMPARE(m->dropPreview(sys->cursor), m2right);
+        // Ao vivo: o 3 abre espaço no M2 e o 2 ocupa o M1 inteiro.
+        QVERIFY(sys->calls.contains(placeStr(3, m2left)));
+        QVERIFY(sys->calls.contains(placeStr(2, full)));
+        settle(s, sys->calls);
+        m->moveSizeEnded(1);
+        const QStringList c = step(s, 2);
+        QVERIFY(c.contains(placeStr(1, m2right)));
+        QVERIFY(c.filter(QStringLiteral("place 0x3 ")).isEmpty());
+        QVERIFY(c.filter(QStringLiteral("place 0x2 ")).isEmpty());
+        // A varredura seguinte (já no M2) não tira o 1 do lugar.
+        const QStringList after = step(s, 2);
+        for (const QString &x : after)
+            QVERIFY2(!mentions(x, 1) || !x.startsWith(QStringLiteral("place ")), qPrintable(x));
+    }
+
     // --- animação (150 ms, ease-out cúbico) ---
     static QRect lerpRect(const QRect &a, const QRect &b, double t)
     {

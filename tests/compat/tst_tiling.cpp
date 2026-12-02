@@ -244,8 +244,24 @@ private slots:
     {
         const QRect tile(0, 0, 1000, 800);
         QVERIFY(!dropZone(tile, QPoint(500, 400)).has_value());
-        QVERIFY(!dropZone(tile, QPoint(260, 210)).has_value());
-        QVERIFY(!dropZone(tile, QPoint(740, 590)).has_value());
+        QVERIFY(!dropZone(tile, QPoint(310, 250)).has_value()); // 31% x 31%
+        QVERIFY(!dropZone(tile, QPoint(690, 550)).has_value());
+        // 26%: era miolo com a faixa de 25%, agora divide
+        QCOMPARE(dropZone(tile, QPoint(260, 400)).value(), DropSide::Left);
+    }
+
+    void replace_keeps_slot()
+    {
+        DwindleTree t;
+        const QRect area(0, 0, 1000, 800);
+        t.insert(1, 0, area);
+        t.insert(2, 1, area);
+        const QRect slot = t.layout(area, 10).value(2);
+        QVERIFY(t.replace(2, 7));
+        QVERIFY(!t.contains(2));
+        QCOMPARE(t.layout(area, 10).value(7), slot);
+        QVERIFY(!t.replace(2, 8)); // 2 já saiu
+        QVERIFY(!t.replace(1, 7)); // 7 já está
     }
 
     void drop_zone_edges()

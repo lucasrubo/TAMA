@@ -106,6 +106,29 @@ HyprBackend::HyprBackend(QObject *parent)
             m_animTimer.stop();
     });
 
+    // Preview do arrasto: onde a janela vai ficar ao soltar (a mesma decisão do soltar). Só
+    // depois de o cursor andar um pouco, para um clique na barra de título não piscar nada.
+    m_previewTimer.setInterval(30);
+    connect(&m_previewTimer, &QTimer::timeout, this, [this] {
+        if (!m_tiling) {
+            m_previewTimer.stop();
+            m_sys->hideDropPreview();
+            return;
+        }
+        const QPoint cur = m_sys->cursorPos();
+        if ((cur - m_dragStartCursor).manhattanLength() < 12) {
+            m_sys->hideDropPreview();
+            return;
+        }
+        const QRect r = m_tiling->dropPreview(cur); // as outras janelas já abrem espaço (deslizam)
+        if (m_tiling->animating() && !m_animTimer.isActive())
+            m_animTimer.start();
+        if (r.isValid())
+            m_sys->showDropPreview(r, m_activeBorder.rgb());
+        else
+            m_sys->hideDropPreview();
+    });
+
     QPointer<HyprBackend> self(this);
     m_sys->startEvents(
         [self] {
@@ -117,7 +140,13 @@ HyprBackend::HyprBackend(QObject *parent)
                 return;
             if (started) {
                 self->m_tiling->moveSizeStarted(hwnd);
+                if (self->m_tiling->isTiled(hwnd)) {
+                    self->m_dragStartCursor = self->m_sys->cursorPos();
+                    self->m_previewTimer.start();
+                }
             } else {
+                self->m_previewTimer.stop();
+                self->m_sys->hideDropPreview();
                 self->m_tiling->moveSizeEnded(hwnd);
                 self->refresh();
             }

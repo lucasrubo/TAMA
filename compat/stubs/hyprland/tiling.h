@@ -31,6 +31,8 @@ public:
     bool insertBeside(quintptr hwnd, quintptr target, DropSide side);
     bool remove(quintptr hwnd); // o irmão sobe no lugar do pai
     bool swap(quintptr a, quintptr b);
+    // A folha de `from` passa a ser de `to` (mesma vaga). Falha se `from` não está ou `to` já está.
+    bool replace(quintptr from, quintptr to);
     bool contains(quintptr hwnd) const;
     QList<quintptr> leaves() const; // ordem da esquerda pra direita
     int size() const;
@@ -69,6 +71,7 @@ private:
 // workArea encolhido gapOut de cada lado.
 QRect usableArea(const QRect &workArea, int gapOut);
 
-// Zona de soltura de um cursor dentro do tile: faixa de 25% em cada borda; o miolo devolve
-// nullopt. Nos cantos vence o eixo em que o cursor está proporcionalmente mais perto da borda.
+// Zona de soltura de um cursor dentro do tile: faixa de 30% em cada borda (dividir); o miolo
+// (os 40% do meio nos dois eixos) devolve nullopt (trocar). Nos cantos vence o eixo em que o
+// cursor está proporcionalmente mais perto da borda.
 std::optional<DropSide> dropZone(const QRect &tile, QPoint cursor);

@@ -19,7 +19,9 @@
 #include <QHash>
 #include <QMutex>
 #include <QPainter>
+#include <QPen>
 #include <QRasterWindow>
+#include <QSurfaceFormat>
 #include <QMutexLocker>
 #include <QScreen>
 #include <QSet>
@@ -145,6 +147,51 @@ protected:
 private:
     QImage m_img;
     std::function<void()> m_firstPaint;
+};
+
+// ---- Preview do arrasto do tiling ----
+// Onde a janela arrastada vai ficar ao soltar: retângulo arredondado translúcido na cor da
+// borda ativa, topmost e transparente pra entrada (como o FadeOverlayWindow).
+class DropPreviewWindow : public QRasterWindow
+{
+public:
+    DropPreviewWindow()
+    {
+        setFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowTransparentForInput
+                 | Qt::WindowDoesNotAcceptFocus);
+        QSurfaceFormat f = format();
+        f.setAlphaBufferSize(8);
+        setFormat(f);
+    }
+    void setColor(QRgb c)
+    {
+        if (m_color == c)
+            return;
+        m_color = c;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setCompositionMode(QPainter::CompositionMode_Source);
+        p.fillRect(QRect(QPoint(0, 0), size()), Qt::transparent);
+        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        p.setRenderHint(QPainter::Antialiasing);
+        // Só marca o espaço que as outras janelas abriram: fundo bem leve e contorno.
+        QColor fill = QColor::fromRgb(m_color);
+        fill.setAlpha(28);
+        QColor edge = QColor::fromRgb(m_color);
+        edge.setAlpha(200);
+        const QRectF r = QRectF(QPoint(0, 0), size()).adjusted(1.5, 1.5, -1.5, -1.5);
+        p.setPen(QPen(edge, 2));
+        p.setBrush(fill);
+        p.drawRoundedRect(r, 8, 8);
+    }
+
+private:
+    QRgb m_color = 0xff89b4fa;
 };
 
 // Retângulo físico (px) -> lógico do Qt, pela tela que o contém (a origem do Qt é a física).
@@ -597,6 +644,32 @@ public:
         GetCursorPos(&p);
         return QPoint(p.x, p.y);
     }
+    void showDropPreview(const QRect &rect, QRgb color) override
+    {
+        QRect logical;
+        qreal dpr = 1;
+        if (!rect.isValid() || !physicalToLogical(rect, logical, dpr)) {
+            hideDropPreview();
+            return;
+        }
+        if (!m_preview)
+            m_preview = std::make_unique<DropPreviewWindow>();
+        m_preview->setColor(color);
+        if (m_preview->geometry() != logical) {
+            qInfo("[Tiling] preview fisico %d,%d %dx%d -> logico %d,%d %dx%d (dpr %.2f)", rect.x(), rect.y(),
+                  rect.width(), rect.height(), logical.x(), logical.y(), logical.width(), logical.height(), dpr);
+            m_preview->setGeometry(logical);
+            // Translúcida: sem um paint novo o contorno ficava no tamanho anterior (só a posição mudava).
+            m_preview->update();
+        }
+        if (!m_preview->isVisible())
+            m_preview->show();
+    }
+    void hideDropPreview() override
+    {
+        if (m_preview && m_preview->isVisible())
+            m_preview->hide();
+    }
 
     // Logo antes de agir: o HWND da varredura ainda é a mesma janela (não fechou nem foi
     // reaproveitado por outro processo).
@@ -619,6 +692,7 @@ public:
 
     std::function<void()> m_changed;
     std::function<void(quintptr, bool)> m_moveSize;
+    std::unique_ptr<DropPreviewWindow> m_preview; // preview do arrasto do tiling (criado no primeiro uso)
     std::function<void(quintptr)> m_flash;
     HWND m_flashWnd = nullptr; // janela escondida que recebe o SHELLHOOK
 
