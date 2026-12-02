@@ -21,6 +21,21 @@ CustomMouseArea {
     property bool showEvents: false
     property date selectedDate: new Date()
 
+    // Tamashi v2: balão de pensamento "novo evento?" que sai do dia clicado
+    readonly property var selectedEvents: {
+        CalendarEvents.events; // reavalia quando a lista muda
+        return CalendarEvents.eventsOn(selectedDate);
+    }
+    property bool bubbleOpen: false
+    property point bubbleAnchor // centro do dia, nas coordenadas do calendário
+    property real bubbleDayHeight
+
+    function openBubble(day: Item): void {
+        bubbleAnchor = day.mapToItem(root, day.width / 2, day.height / 2);
+        bubbleDayHeight = day.height;
+        bubbleOpen = true;
+    }
+
     property date currentDate: screenState.dashboardDate
     readonly property int currMonth: currentDate.getMonth()
     readonly property int currYear: currentDate.getFullYear()
@@ -225,7 +240,10 @@ CustomMouseArea {
                         anchors.fill: parent
                         enabled: root.showEvents
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.selectedDate = dayItem.model.date
+                        onClicked: {
+                            root.selectedDate = dayItem.model.date;
+                            root.openBubble(dayItem);
+                        }
                     }
 
                     // Tamashi v2: ponto nos dias com evento
@@ -297,30 +315,15 @@ CustomMouseArea {
             }
         }
 
-        // Tamashi v2: eventos do dia escolhido (CalendarEvents)
+        // Tamashi v2: eventos do dia escolhido (CalendarEvents), só quando há algum
         Loader {
             Layout.fillWidth: true
             Layout.topMargin: Tokens.spacing.small
-            active: root.showEvents
+            active: root.showEvents && root.selectedEvents.length > 0
             visible: active
 
             sourceComponent: ColumnLayout {
-                id: eventsColumn
-
                 spacing: Tokens.spacing.small
-
-                readonly property var dayEvents: {
-                    CalendarEvents.events; // reavalia quando a lista muda
-                    return CalendarEvents.eventsOn(root.selectedDate);
-                }
-
-                function addEvent(): void {
-                    if (!titleField.text.trim())
-                        return;
-                    CalendarEvents.add(root.selectedDate, timeField.valid ? timeField.text : "", titleField.text);
-                    titleField.text = "";
-                    timeField.text = "";
-                }
 
                 StyledRect {
                     Layout.fillWidth: true
@@ -336,16 +339,8 @@ CustomMouseArea {
                     elide: Text.ElideRight
                 }
 
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: eventsColumn.dayEvents.length === 0
-                    text: Tr.tr("No events")
-                    color: Colours.palette.m3outline
-                    font: Tokens.font.body.small
-                }
-
                 Repeater {
-                    model: eventsColumn.dayEvents
+                    model: root.selectedEvents
 
                     RowLayout {
                         id: eventRow
@@ -376,22 +371,118 @@ CustomMouseArea {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Tamashi v2: balão de pensamento "novo evento?" saindo do dia clicado: o cartão fica acima
+    // do dia (ou abaixo, se o dia está na metade de cima) e duas bolinhas ligam o cartão ao dia.
+    Item {
+        id: bubbleLayer
+
+        readonly property bool below: root.bubbleAnchor.y < root.height / 2
+        readonly property real dayEdge: below ? root.bubbleAnchor.y + root.bubbleDayHeight / 2 : root.bubbleAnchor.y - root.bubbleDayHeight / 2
+        readonly property real dir: below ? 1 : -1
+        readonly property real gap: 22
+        readonly property real cardCenterX: card.x + card.width / 2
+
+        function create(): void {
+            if (!titleField.text.trim())
+                return;
+            CalendarEvents.add(root.selectedDate, timeField.valid ? timeField.text : "", titleField.text);
+            root.bubbleOpen = false;
+        }
+
+        anchors.fill: parent
+        z: 10
+        visible: opacity > 0
+        opacity: root.bubbleOpen ? 1 : 0
+
+        Connections {
+            target: root
+
+            function onBubbleOpenChanged(): void {
+                if (root.bubbleOpen) {
+                    titleField.text = "";
+                    timeField.text = "";
+                    Qt.callLater(() => titleField.forceActiveFocus());
+                }
+            }
+        }
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+
+        // Clicar fora do balão fecha
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.bubbleOpen
+            onClicked: root.bubbleOpen = false
+        }
+
+        // Bolinhas do pensamento: a pequena perto do dia, a média entre ela e o cartão
+        StyledRect {
+            readonly property real size: 6
+
+            x: root.bubbleAnchor.x + (bubbleLayer.cardCenterX - root.bubbleAnchor.x) * 0.15 - size / 2
+            y: bubbleLayer.dayEdge + bubbleLayer.dir * 3 - (bubbleLayer.below ? 0 : size)
+            implicitWidth: size
+            implicitHeight: size
+            radius: Tokens.rounding.full
+            color: card.color
+        }
+
+        StyledRect {
+            readonly property real size: 10
+
+            x: root.bubbleAnchor.x + (bubbleLayer.cardCenterX - root.bubbleAnchor.x) * 0.4 - size / 2
+            y: bubbleLayer.dayEdge + bubbleLayer.dir * 10 - (bubbleLayer.below ? 0 : size)
+            implicitWidth: size
+            implicitHeight: size
+            radius: Tokens.rounding.full
+            color: card.color
+        }
+
+        StyledRect {
+            id: card
+
+            width: Math.min(root.width - Tokens.padding.medium * 2, 280)
+            implicitHeight: cardLayout.implicitHeight + Tokens.padding.medium * 2
+            x: Math.max(Tokens.padding.small, Math.min(root.width - width - Tokens.padding.small, root.bubbleAnchor.x - width / 2))
+            y: {
+                const want = bubbleLayer.below ? bubbleLayer.dayEdge + bubbleLayer.gap : bubbleLayer.dayEdge - bubbleLayer.gap - height;
+                return Math.max(0, Math.min(root.height - height, want));
+            }
+            radius: Tokens.rounding.large
+            color: Colours.palette.m3surfaceContainerHighest
+
+            // Clique dentro do cartão não fecha
+            MouseArea {
+                anchors.fill: parent
+            }
+
+            ColumnLayout {
+                id: cardLayout
+
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.medium
+                spacing: Tokens.spacing.small
+
+                StyledText {
+                    Layout.fillWidth: true
+                    // TRANSLATORS: %1 = short date, e.g. "Tue, 1 Dec"
+                    text: Tr.tr("New event on %1?").arg(root.selectedDate.toLocaleDateString(Tr.locale, "ddd, d MMM"))
+                    color: Colours.palette.m3primary
+                    font: Tokens.font.body.builders.small.weight(Font.Medium).build()
+                    elide: Text.ElideRight
+                }
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Tokens.spacing.small
-
-                    StyledTextField {
-                        id: timeField
-
-                        Layout.preferredWidth: 72
-                        verticalPadding: Tokens.padding.small
-                        horizontalPadding: Tokens.padding.medium
-                        placeholderText: "HH:mm"
-                        validate: /^([01]?\d|2[0-3]):[0-5]\d$/
-                        isError: !valid
-                        onAccepted: titleField.forceActiveFocus()
-                    }
 
                     StyledTextField {
                         id: titleField
@@ -399,15 +490,31 @@ CustomMouseArea {
                         Layout.fillWidth: true
                         verticalPadding: Tokens.padding.small
                         horizontalPadding: Tokens.padding.medium
-                        placeholderText: Tr.tr("New event")
-                        onAccepted: eventsColumn.addEvent()
+                        placeholderText: Tr.tr("Title")
+                        onAccepted: bubbleLayer.create()
+                        Keys.onEscapePressed: root.bubbleOpen = false
+                    }
+
+                    StyledTextField {
+                        id: timeField
+
+                        Layout.preferredWidth: 64
+                        verticalPadding: Tokens.padding.small
+                        horizontalPadding: Tokens.padding.small
+                        horizontalAlignment: TextInput.AlignHCenter
+                        placeholderText: "HH:mm"
+                        validate: /^([01]?\d|2[0-3]):[0-5]\d$/
+                        isError: !valid
+                        onAccepted: bubbleLayer.create()
+                        Keys.onEscapePressed: root.bubbleOpen = false
                     }
 
                     IconButton {
-                        icon: "add"
-                        type: IconButton.Tonal
+                        icon: "check"
+                        type: IconButton.Filled
+                        padding: Tokens.padding.extraSmall
                         disabled: !titleField.text.trim()
-                        onClicked: eventsColumn.addEvent()
+                        onClicked: bubbleLayer.create()
                     }
                 }
             }
