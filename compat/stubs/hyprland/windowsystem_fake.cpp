@@ -38,7 +38,7 @@ QList<WindowInfo> FakeWindowSystem::snapshot()
         QMutexLocker l(&m_mu);
         copy = windows;
         for (WindowInfo &w : copy)
-            w.shellHidden = m_shellHidden.contains(w.hwnd);
+            w.shellHidden = !onlyInvisibleShellHidden && m_shellHidden.contains(w.hwnd);
         for (WindowInfo w : std::as_const(invisible))
             if (m_shellHidden.contains(w.hwnd)) {
                 w.shellHidden = true;

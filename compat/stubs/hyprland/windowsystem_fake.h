@@ -80,6 +80,9 @@ public:
     // Existem mas não estão visíveis: a varredura só os lista se estiverem em setShellHidden
     // (com shellHidden = true), como o real.
     QList<WindowInfo> invisible;
+    // Como o real: só as de `invisible` saem marcadas shellHidden; uma de `windows` (visível) sai
+    // como visível mesmo estando no setShellHidden (o app se mostrou sozinho).
+    bool onlyInvisibleShellHidden = false;
 
     // Como um WinEvent: avisa quem chamou startEvents (na thread principal).
     void emitChanged()

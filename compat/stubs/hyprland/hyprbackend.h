@@ -45,6 +45,9 @@ public:
     static constexpr int kDebounceMs = 50;
     static constexpr int kFocusDelayMs = 80;  // foco depois do show assíncrono
     static constexpr int kShowGraceMs = 300;  // recém-mostradas seguem listadas como escondidas
+    // Escondida por nós e ainda visível passado este tempo do hide (assíncrono): foi o próprio
+    // app que se mostrou de novo, então ela vem pra área atual.
+    static constexpr int kHideGraceMs = 1000;
     static constexpr int kSlowScanMs = 2000;
     // Teto de workspaces criados sob demanda (workspace N / movetoworkspace N).
     static constexpr int kMaxWorkspaces = 10;
@@ -114,6 +117,7 @@ private:
     void runOwnSwitch(const WsSwitch &sw);
     void leaveOwnMode();   // mostra tudo, apaga o arquivo e zera o modelo
     void applyShellHidden(); // setShellHidden = escondidas + em carência
+    void adoptSelfShown(const QList<WindowInfo> &list); // escondida por nós mas visível: o app se mostrou, vem pra área atual
     void syncHiddenFile(); // encolhe o arquivo quando janelas escondidas fecham
     bool writeHiddenFile(const QSet<quintptr> &hidden);
     void warnOnce(HyprDispatch::Kind kind, const QString &request);
@@ -179,6 +183,7 @@ private:
     int m_ownGen = 0;            // sobe ao sair do modo: trocas/timers antigos não valem mais
     QSet<quintptr> m_shellHiddenNow; // o que a última troca deixou escondido
     QSet<quintptr> m_graceShown;     // recém-mostradas: ainda no setShellHidden por kShowGraceMs
+    qint64 m_ownHideAt = 0;          // quando a última troca escondeu janelas (ms desde a época)
 
     QList<WindowInfo> m_last;          // última varredura (ordem do EnumWindows)
     QHash<quintptr, QString> m_initialTitle;

@@ -1608,6 +1608,38 @@ private slots:
         QCOMPARE(b->windows().size(), 2);
     }
 
+    // Escondida noutra área e o próprio app se mostra de novo (Discord pela bandeja, notificação):
+    // vem pra área atual, sai da lista de escondidas (o tiling volta a valer) e some ao trocar.
+    void window_shown_by_app_joins_current_workspace()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        HyprBackend::setTilingRulesPathForTest(dir.filePath(QStringLiteral("tiling-rules.json")));
+        HyprBackend::setTilingAllowed(true);
+        auto b = backend(twoWindows(), kCode);
+        m_fake->onlyInvisibleShellHidden = true;
+        QVERIFY(b->dispatch(QStringLiteral("movetoworkspace 2,address:0x3c4d")));
+        QTRY_VERIFY(m_fake->calls.contains(QStringLiteral("hide 0x3c4d")));
+        // Ainda visível logo depois do hide (assíncrono): segue na área 2.
+        QVERIFY(rescan(b.get()));
+        QCOMPARE(windowByHwnd(b.get(), kNote).value(QStringLiteral("workspace")).toInt(), 2);
+        // O hide aconteceu: invisível.
+        const WindowInfo note = m_fake->windows.at(1);
+        m_fake->setWindows({m_fake->windows.at(0)});
+        m_fake->invisible = {note};
+        QTest::qWait(HyprBackend::kHideGraceMs + 100);
+        QVERIFY(rescan(b.get()));
+        QCOMPARE(windowByHwnd(b.get(), kNote).value(QStringLiteral("workspace")).toInt(), 2);
+        // O app se mostrou sozinho (visível, bem depois do hide): vem pra área 1.
+        m_fake->invisible.clear();
+        m_fake->setWindows({m_fake->windows.at(0), note});
+        QVERIFY(rescan(b.get()));
+        QTRY_COMPARE(windowByHwnd(b.get(), kNote).value(QStringLiteral("workspace")).toInt(), 1);
+        m_fake->calls.clear();
+        QVERIFY(b->dispatch(QStringLiteral("workspace 2")));
+        QTRY_VERIFY(m_fake->calls.contains(QStringLiteral("hide 0x3c4d")));
+    }
+
     // Janela fechada enquanto escondida: sai do modelo e do arquivo, sem erro.
     void closed_hidden_window_forgotten()
     {

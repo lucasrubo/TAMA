@@ -623,6 +623,8 @@ void HyprBackend::runOwnSwitch(const WsSwitch &sw)
         if (written)
             for (const WindowInfo &w : hide)
                 sys->hide(w);
+        if (written && !hide.isEmpty())
+            m_ownHideAt = QDateTime::currentMSecsSinceEpoch();
         QSet<quintptr> shown;
         for (const WindowInfo &w : show) {
             sys->show(w);
@@ -651,6 +653,37 @@ void HyprBackend::runOwnSwitch(const WsSwitch &sw)
         updateWorkspaces();
         refresh();
     });
+}
+
+// Janela que escondemos (está numa área que não é a atual) mas aparece visível na varredura,
+// passada a carência do hide assíncrono: o próprio app se mostrou (ícone da bandeja,
+// notificação). Antes ela ficava visível com o modelo achando que estava escondida: o tiling a
+// pulava (place ignora as escondidas) e a troca de área não a escondia (seguia em todas).
+// Agora ela vem pra área atual.
+void HyprBackend::adoptSelfShown(const QList<WindowInfo> &list)
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    bool adopted = false, waiting = false;
+    for (const WindowInfo &w : list) {
+        const int ws = m_own.workspaceOf(w.hwnd);
+        if (w.shellHidden || ws == 0 || ws == m_own.current() || m_graceShown.contains(w.hwnd))
+            continue;
+        if (now - m_ownHideAt < kHideGraceMs) {
+            waiting = true; // pode ser o hide que ainda não aconteceu
+            continue;
+        }
+        qInfo("[Hyprland] 0x%llx (%s) apareceu sozinha estando na área %d: vem pra área %d", qulonglong(w.hwnd),
+              qPrintable(w.cls), ws, m_own.current());
+        m_own.moveWindow(w.hwnd, m_own.current());
+        adopted = true;
+    }
+    if (adopted) {
+        m_shellHiddenNow = m_own.hidden();
+        applyShellHidden();
+        writeHiddenFile(m_shellHiddenNow);
+    }
+    if (waiting)
+        QTimer::singleShot(kHideGraceMs, this, [this] { refresh(); });
 }
 
 void HyprBackend::applyShellHidden()
@@ -856,6 +889,7 @@ void HyprBackend::applySnapshot(const QList<WindowInfo> &raw)
             present << w.hwnd;
         m_own.sync(present, m_ownFirstScan);
         m_ownFirstScan = false;
+        adoptSelfShown(list);
         for (WindowInfo &w : list)
             w.desktopId = QStringLiteral("ws:%1").arg(qMax(1, m_own.workspaceOf(w.hwnd)));
     }
