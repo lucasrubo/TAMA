@@ -159,6 +159,12 @@ public:
     // Área de trabalho (rcWork) do monitor de nome `monitor`, em px físicos; inválida se não existe.
     virtual QRect workArea(const QString &monitor) = 0;
     virtual QPoint cursorPos() = 0;
+    // Nome do monitor (QScreen) que contém o ponto (px físicos); vazio se nenhum.
+    virtual QString monitorAt(const QPoint &p)
+    {
+        Q_UNUSED(p)
+        return {};
+    }
     // Preview do arrasto do tiling: retângulo translúcido (px físicos) na cor `color`, por cima
     // de tudo e sem receber entrada. O falso não faz nada.
     virtual void showDropPreview(const QRect &rect, QRgb color)

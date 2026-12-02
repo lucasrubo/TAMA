@@ -66,6 +66,13 @@ public:
     }
     QRect workArea(const QString &monitor) override { return workAreas.value(monitor); }
     QPoint cursorPos() override { return cursor; }
+    QString monitorAt(const QPoint &p) override
+    {
+        for (auto it = workAreas.constBegin(); it != workAreas.constEnd(); ++it)
+            if (it.value().contains(p))
+                return it.key();
+        return {};
+    }
 
     QHash<QString, QRect> workAreas;
     QPoint cursor;

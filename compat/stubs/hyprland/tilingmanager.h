@@ -98,10 +98,14 @@ private:
     qint64 now() const;
 
     // Destino de um soltar: tile `target` da árvore `key`; `side` vazio = troca com ele.
+    // `target` 0 = entra na árvore `key` (outro monitor, fora de qualquer tile; a árvore pode
+    // ainda não existir: `desktop` e `monitor` a criam).
     struct DropPlan {
         QString key;
         quintptr target = 0;
         std::optional<DropSide> side;
+        QString desktop;
+        QString monitor;
     };
     std::optional<DropPlan> planDrop(quintptr hwnd, QPoint cursor) const;
     QHash<QString, DwindleTree> simulateDrop(quintptr hwnd, const DropPlan &plan);

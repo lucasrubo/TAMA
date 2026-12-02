@@ -385,7 +385,8 @@ QList<quintptr> TilingManager::run()
             const auto plan = m_previewActive ? m_curPlan : planDrop(h, cur);
             static const char *const sides[] = {"esquerda", "direita", "cima", "baixo"};
             qInfo("[Tiling] soltou 0x%llx em %d,%d: %s", qulonglong(h), cur.x(), cur.y(),
-                  !plan        ? "volta pra vaga"
+                  !plan          ? "volta pra vaga"
+                  : !plan->target ? qPrintable(QStringLiteral("vai pro monitor %1").arg(plan->monitor))
                   : plan->side ? qPrintable(QStringLiteral("divide 0x%1 (%2)")
                                                 .arg(qulonglong(plan->target), 0, 16)
                                                 .arg(QLatin1String(sides[int(*plan->side)])))
@@ -650,10 +651,17 @@ std::optional<TilingManager::DropPlan> TilingManager::planDrop(quintptr hwnd, QP
                 continue;
             const QRect tile = m_state.value(o).target;
             if (tile.isValid() && tile.contains(cursor))
-                return DropPlan{t.key(), o, dropZone(tile, cursor)};
+                return DropPlan{t.key(), o, dropZone(tile, cursor), t->desktop, t->monitor};
         }
     }
-    return std::nullopt;
+    // Fora de qualquer tile, mas noutro monitor (vazio, ou no vão entre os tiles dele): entra na
+    // árvore daquele monitor. No próprio monitor, fora de tile = volta pra vaga.
+    const QString mon = m_sys->monitorAt(cursor);
+    const auto from = m_trees.constFind(sit->key);
+    if (mon.isEmpty() || from == m_trees.constEnd() || mon == from->monitor || !m_sys->workArea(mon).isValid())
+        return std::nullopt;
+    const QString desk = m_cur.isEmpty() ? from->desktop : m_cur;
+    return DropPlan{desk + QLatin1Char('|') + mon, 0, std::nullopt, desk, mon};
 }
 
 // As árvores como ficam depois do soltar (só as que mudam). O preview ao vivo e o soltar usam
@@ -664,7 +672,24 @@ QHash<QString, DwindleTree> TilingManager::simulateDrop(quintptr hwnd, const Dro
     const QString fromKey = m_state.value(hwnd).key;
     const auto from = m_trees.constFind(fromKey);
     const auto to = m_trees.constFind(plan.key);
-    if (from == m_trees.constEnd() || to == m_trees.constEnd())
+    if (from == m_trees.constEnd())
+        return out;
+    if (!plan.target) {
+        // Entra noutro monitor fora de qualquer tile: divide a última dele (ou vira a raiz).
+        if (fromKey == plan.key)
+            return out;
+        const QRect area = usable(plan.monitor);
+        if (!area.isValid())
+            return out;
+        DwindleTree src = from->tree;
+        src.remove(hwnd);
+        DwindleTree dst = to != m_trees.constEnd() ? to->tree : DwindleTree();
+        dst.insert(hwnd, 0, area);
+        out.insert(fromKey, src);
+        out.insert(plan.key, dst);
+        return out;
+    }
+    if (to == m_trees.constEnd())
         return out;
     if (plan.side) {
         DwindleTree src = from->tree;
@@ -698,11 +723,17 @@ void TilingManager::applyDrop(quintptr hwnd, const DropPlan &plan)
         return;
     WState &st = m_state[hwnd];
     const QString fromKey = st.key;
-    for (auto it = sim.constBegin(); it != sim.constEnd(); ++it)
-        m_trees[it.key()].tree = it.value();
+    for (auto it = sim.constBegin(); it != sim.constEnd(); ++it) {
+        TreeEntry &e = m_trees[it.key()];
+        if (e.monitor.isEmpty() && it.key() == plan.key) { // árvore nova (monitor que estava vazio)
+            e.desktop = plan.desktop;
+            e.monitor = plan.monitor;
+        }
+        e.tree = it.value();
+    }
     if (fromKey != plan.key) {
         st.key = plan.key;
-        if (!plan.side) {
+        if (!plan.side && plan.target) {
             WState &other = m_state[plan.target];
             other.key = fromKey;
             other.tries = 0;
@@ -829,11 +860,12 @@ QRect TilingManager::dropPreview(QPoint cursor)
         const auto slotFor = [&](const std::optional<DropPlan> &p) -> QRect {
             const QString key = p ? p->key : sit->key;
             const auto t = m_trees.constFind(key);
-            if (t == m_trees.constEnd())
-                return {};
             const auto pt = m_previewTrees.constFind(key);
+            // Monitor vazio: a árvore só existe no preview.
+            if (t == m_trees.constEnd() && (pt == m_previewTrees.constEnd() || !p))
+                return {};
             const DwindleTree &tree = pt != m_previewTrees.constEnd() ? pt.value() : t->tree;
-            return tree.layout(usable(t->monitor), kGapIn).value(h);
+            return tree.layout(usable(t != m_trees.constEnd() ? t->monitor : p->monitor), kGapIn).value(h);
         };
         // Cursor no espaço que já abriu pra ela: o plano fica (as outras saíram dali; reler as
         // zonas agora faria o destino ir e voltar). Senão: o tile sob o cursor, onde está na tela.

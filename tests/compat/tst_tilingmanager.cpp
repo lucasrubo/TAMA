@@ -783,6 +783,54 @@ private slots:
             QVERIFY2(!mentions(x, 1) || !x.startsWith(QStringLiteral("place ")), qPrintable(x));
     }
 
+    // Arrastar para um monitor sem nenhuma janela encaixada: não há tile sob o cursor, mas o
+    // cursor está noutro monitor, então a janela vai para lá (ocupa a área toda). Antes voltava.
+    void drag_to_empty_monitor_moves_there()
+    {
+        sys->workAreas[QStringLiteral("M2")] = QRect(3440, 40, 1920, 1040);
+        QList<WindowInfo> s{mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2); // M1: 1 à esquerda, 2 à direita; M2 vazio
+        sys->cursor = QPoint(800, 700);
+        m->moveSizeStarted(1);
+        s[1].monitor = QStringLiteral("M2");
+        s[1].rect = QRect(4000, 300, 1705, 1380);
+        step(s, 2);
+        sys->cursor = QPoint(4400, 500);
+        const QRect m2full(3450, 50, 1900, 1020);
+        sys->calls.clear();
+        QCOMPARE(m->dropPreview(sys->cursor), m2full);
+        QVERIFY(sys->calls.contains(placeStr(2, full))); // o 2 já ocupa o M1 inteiro
+        settle(s, sys->calls);
+        m->moveSizeEnded(1);
+        QVERIFY(step(s, 2).contains(placeStr(1, m2full)));
+        QVERIFY(m->tiledOn(D1, QStringLiteral("M2")).contains(1));
+        QVERIFY(!m->tiledOn(D1, QStringLiteral("M1")).contains(1));
+        // Varreduras seguintes (já no M2, depois da carência): fica.
+        for (int i = 0; i < 2; ++i)
+            for (const QString &x : step(s, 2))
+                QVERIFY2(!mentions(x, 1) || !x.startsWith(QStringLiteral("place ")), qPrintable(x));
+    }
+
+    // Soltar no vão de outro monitor que já tem janelas: entra na árvore daquele monitor.
+    void drag_to_gap_on_other_monitor_joins_it()
+    {
+        sys->workAreas[QStringLiteral("M2")] = QRect(3440, 40, 1920, 1040);
+        WindowInfo w3 = mk(3, QRect(3500, 100, 800, 600));
+        w3.monitor = QStringLiteral("M2");
+        QList<WindowInfo> s{w3, mk(2), mk(1)};
+        step(s, 2);
+        step(s, 2);
+        sys->cursor = QPoint(800, 700);
+        m->moveSizeStarted(1);
+        sys->cursor = QPoint(3445, 45); // no gap externo do M2, fora do tile do 3
+        QVERIFY(m->dropPreview(sys->cursor).isValid());
+        m->moveSizeEnded(1);
+        step(s, 2);
+        QVERIFY(m->tiledOn(D1, QStringLiteral("M2")).contains(1));
+        QVERIFY(m->tiledOn(D1, QStringLiteral("M2")).contains(3));
+    }
+
     // --- animação (150 ms, ease-out cúbico) ---
     static QRect lerpRect(const QRect &a, const QRect &b, double t)
     {

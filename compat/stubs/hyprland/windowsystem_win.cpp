@@ -433,10 +433,20 @@ public:
         updateScreens();
         // As telas só são lidas na thread principal; a varredura usa a cópia.
         if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
-            QObject::connect(app, &QGuiApplication::screenAdded, &m_ctx, [this] { updateScreens(); });
+            // Tela que chega depois (RDP conectando, desbloqueio reenumerando os monitores) também
+            // precisa avisar quando muda de resolução/escala; antes só as do início avisavam e a
+            // cópia ficava com o tamanho velho (janela caía no monitor errado ou em nenhum).
+            const auto watch = [this](QScreen *s) {
+                QObject::connect(s, &QScreen::geometryChanged, &m_ctx, [this] { updateScreens(); });
+                QObject::connect(s, &QScreen::physicalDotsPerInchChanged, &m_ctx, [this] { updateScreens(); });
+            };
+            QObject::connect(app, &QGuiApplication::screenAdded, &m_ctx, [this, watch](QScreen *s) {
+                watch(s);
+                updateScreens();
+            });
             QObject::connect(app, &QGuiApplication::screenRemoved, &m_ctx, [this] { updateScreens(); });
             for (QScreen *s : QGuiApplication::screens())
-                QObject::connect(s, &QScreen::geometryChanged, &m_ctx, [this] { updateScreens(); });
+                watch(s);
         }
     }
     ~WinWindowSystem() override
@@ -643,6 +653,14 @@ public:
         POINT p{};
         GetCursorPos(&p);
         return QPoint(p.x, p.y);
+    }
+    QString monitorAt(const QPoint &p) override
+    {
+        QMutexLocker l(&m_screensMu);
+        for (const ScreenRect &s : std::as_const(m_screens))
+            if (s.phys.contains(p))
+                return s.name;
+        return {};
     }
     void showDropPreview(const QRect &rect, QRgb color) override
     {
