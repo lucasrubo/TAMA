@@ -786,6 +786,36 @@ void PanelWindow::setKeyboardFocus(KeyboardFocus focus)
     // Na próxima volta do laço: as flags novas (sem WS_EX_NOACTIVATE) já valem.
     if (focus != NoFocus)
         QTimer::singleShot(0, this, &PanelWindow::takeKeyboard);
+    else
+        giveKeyboardBack();
+}
+
+// Tamashi v2 (2026-12-01): ao soltar o teclado o painel continuava sendo a janela da frente
+// (agora sem aceitar foco), e tudo o que se digitava ia pra ele: o teclado parecia morto até
+// clicar noutra janela. Devolve o foco a quem estava na frente antes, se ainda for o painel.
+void PanelWindow::giveKeyboardBack()
+{
+    const HWND prev = reinterpret_cast<HWND>(m_prevForeground);
+    m_prevForeground = 0;
+    if (!isNativeWindows() || !handle())
+        return;
+    const HWND self = hwndOf(this);
+    const HWND fg = GetForegroundWindow();
+    DWORD fgPid = 0;
+    if (fg)
+        GetWindowThreadProcessId(fg, &fgPid);
+    // Só se a frente ainda é nossa (o usuário pode já ter clicado noutro app).
+    if (fg && fg != self && fgPid != GetCurrentProcessId())
+        return;
+    if (!prev || !IsWindow(prev) || !IsWindowVisible(prev) || IsIconic(prev))
+        return;
+    const DWORD me = GetCurrentThreadId();
+    const DWORD prevThread = GetWindowThreadProcessId(prev, nullptr);
+    if (prevThread && prevThread != me)
+        AttachThreadInput(me, prevThread, TRUE);
+    SetForegroundWindow(prev);
+    if (prevThread && prevThread != me)
+        AttachThreadInput(me, prevThread, FALSE);
 }
 
 void PanelWindow::setLayerNamespace(const QString &ns)
@@ -929,7 +959,11 @@ void PanelWindow::takeKeyboard()
     const HWND self = hwndOf(this);
     const HWND fg = GetForegroundWindow();
     const DWORD me = GetCurrentThreadId();
-    const DWORD fgThread = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
+    DWORD fgPid = 0;
+    const DWORD fgThread = fg ? GetWindowThreadProcessId(fg, &fgPid) : 0;
+    // Guarda o app que estava na frente (não uma janela nossa) para devolver o foco depois.
+    if (fg && fg != self && fgPid != GetCurrentProcessId())
+        m_prevForeground = reinterpret_cast<quintptr>(fg);
     if (fgThread && fgThread != me)
         AttachThreadInput(me, fgThread, TRUE);
     SetForegroundWindow(self);

@@ -381,3 +381,9 @@ A config do Lucas virou o padrão de quem instala:
 - `modules/nexus/pages/panels/taskbar/BarClock.qml`: interruptor "Calendar on hover".
 - Eventos locais (2026-12-01): `services/CalendarEvents.qml` (novo) guarda os eventos em `<state>/calendar-events.json` (`[{id, date: "yyyy-MM-dd", time: "HH:mm" ou "", title}]`), sem sincronizar com nada. No `modules/dashboard/dash/Calendar.qml` os dias com evento ganham um ponto (também no dashboard); com `showEvents` (só no popout), clicar num dia escolhe o dia e embaixo aparecem os eventos dele, com hora opcional, um campo para criar e uma lixeira em cada um. O `Wrapper.qml` dos popouts dá teclado ao popout `calendar`, como já dava ao da senha do Wi-Fi.
 - Balão de evento (2026-12-01): o formulário fixo embaixo do calendário saiu. Clicar num dia abre um balão de pensamento (cartão + duas bolinhas apontando para o dia, acima ou abaixo conforme o espaço) com "New event on <data>?", título, hora opcional e ✓; Enter cria, Esc ou clique fora fecha. A lista embaixo do calendário só aparece quando o dia tem eventos.
+
+## Correção: teclado "morto" com o calendário no hover (2026-12-01)
+
+- Das 2.2.4 à 2.2.6 o popout `calendar` pedia teclado só por abrir (hover no relógio). No Windows pedir teclado traz o painel pra frente (`PanelWindow::takeKeyboard`) e, ao fechar, ele continuava sendo a janela da frente: tudo o que se digitava ia pra ele.
+- `PopoutState.wantsKeyboard` (novo): o `CalendarPopout.qml` liga só com o balão de evento aberto e desliga quando o popout sai da tela; o `Wrapper.qml` só dá teclado ao `calendar` com ele.
+- `compat/wayland/panelwindow.cpp`: `takeKeyboard` guarda a janela de outro processo que estava na frente e, ao voltar para `NoFocus`, `giveKeyboardBack` devolve o foco a ela (se a frente ainda for nossa). Vale para todo painel que pede teclado (launcher, senha do Wi-Fi).

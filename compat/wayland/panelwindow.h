@@ -323,6 +323,7 @@ private:
     // Devolve as camadas Top/Overlay ao topo: a cada troca de foco (gancho) e a cada 1 s.
     static void raiseAll(bool onlyIfLost);
     void takeKeyboard();
+    void giveKeyboardBack(); // devolve o foco à janela que estava na frente antes do takeKeyboard
     void releaseReservation();
 
     PanelAnchors *m_anchors;
@@ -332,6 +333,7 @@ private:
     Layer m_layer = Top;
     bool m_reserveOnly = false;
     KeyboardFocus m_keyboardFocus = NoFocus;
+    quintptr m_prevForeground = 0; // HWND na frente antes de pegarmos o teclado (de outro processo)
     QString m_namespace = QStringLiteral("quickshell");
     // Reserva da zona exclusiva no v2::ReservationHub (0 = nenhuma).
     int m_reservation = 0;

@@ -122,7 +122,9 @@ Item {
         // Tamashi v2: calendário no hover do relógio (bar.clock.calendarOnHover)
         Popout {
             name: "calendar"
-            sourceComponent: CalendarPopout {}
+            sourceComponent: CalendarPopout {
+                popouts: root.popouts
+            }
         }
 
         Popout {
