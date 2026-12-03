@@ -24,7 +24,9 @@ StyledWindow {
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool hasSpecialWorkspace: (monitor?.lastIpcObject.specialWorkspace?.name.length ?? 0) > 0
-    readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+    // Tamashi v2: só conta a janela em tela cheia deste monitor (no compat a área ativa é a
+    // mesma em todos; sem o filtro um jogo num monitor sumia com a barra dos outros)
+    readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1 && t.monitor === monitor) ?? false
     // Tamashi v2: o Win em tela cheia traz a moldura inteira (borda, barra e launcher) por cima
     // do jogo/vídeo; `fullscreenWindow` é o "tem janela em tela cheia" de verdade e
     // `hasFullscreen` passou a ser "esconder a moldura" (ver caelestia/PATCHES.md)

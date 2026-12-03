@@ -11,7 +11,9 @@ Scope {
     id: root
 
     property bool launcherInterrupted
-    readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+    // Tamashi v2: tela cheia = a janela com o foco está em tela cheia (no compat a área ativa
+    // vale para todos os monitores; um jogo no outro monitor não bloqueia os atalhos)
+    readonly property bool hasFullscreen: (Hypr.activeToplevel?.lastIpcObject.fullscreen ?? 0) > 1
 
     // qmllint disable unresolved-type
     CustomShortcut {
