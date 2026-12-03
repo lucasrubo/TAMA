@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.26)
+cmake_minimum_required(VERSION 3.26)
 project(tamashi2 VERSION 2.2.10 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
