@@ -19,6 +19,7 @@
 #include <cmath>
 #include <optional>
 #include <windows.h>
+#include <dwmapi.h>
 #include <shellapi.h>
 
 namespace {
@@ -808,6 +809,12 @@ void PanelWindow::giveKeyboardBack()
     if (fg && fg != self && fgPid != GetCurrentProcessId())
         return;
     if (!prev || !IsWindow(prev) || !IsWindowVisible(prev) || IsIconic(prev))
+        return;
+    // Tamashi v2 (2026-12-07): a janela que ficou noutra área de trabalho (cloaked pelo DWM) não
+    // recebe o foco de volta: o SetForegroundWindow fazia o Windows voltar pra área dela. Com um
+    // jogo em tela cheia, Win + clique/scroll numa workspace trocava e voltava na hora.
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(prev, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked)
         return;
     const DWORD me = GetCurrentThreadId();
     const DWORD prevThread = GetWindowThreadProcessId(prev, nullptr);

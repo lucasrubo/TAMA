@@ -119,7 +119,7 @@ qt_add_qml_module(quickshell-wayland
 target_include_directories(quickshell-wayland PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE wayland)
 target_compile_definitions(quickshell-wayland PRIVATE ${TAMASHI_COMPAT_DEFINES})
 target_link_libraries(quickshell-wayland PUBLIC Qt6::Core Qt6::Qml Qt6::Quick quickshell-core)
-target_link_libraries(quickshell-wayland PRIVATE Qt6::GuiPrivate Qt6::QuickPrivate quickshell-io d3d11 dxgi)
+target_link_libraries(quickshell-wayland PRIVATE Qt6::GuiPrivate Qt6::QuickPrivate quickshell-io d3d11 dxgi dwmapi)
 
 # --- Demais URIs Quickshell.* (compat/stubs/) --------------------------------------
 # Um módulo por URI, com a API do Quickshell e valores neutros (listas vazias,

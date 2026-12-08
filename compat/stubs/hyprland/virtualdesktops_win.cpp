@@ -323,7 +323,9 @@ private:
             break;
         case Job::Switch:
             if (IVirtualDesktop *d = findDesktop(job.id)) {
-                m_mgr->SwitchDesktop(d);
+                const HRESULT hr = m_mgr->SwitchDesktop(d);
+                if (FAILED(hr))
+                    qWarning("[vd] SwitchDesktop %s recusado: hr 0x%08lx", qPrintable(job.id), static_cast<unsigned long>(hr));
                 d->Release();
             }
             break;

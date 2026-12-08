@@ -306,6 +306,7 @@ Tamashi v2 (2026-11-26): na frente da fileira de ícones, botões do mesmo taman
 - `modules/drawers/ContentWindow.qml`: `fullscreenWindow` = tem janela em tela cheia (fecha os painéis quando muda); `hasFullscreen` = `fullscreenWindow && !launcher`. Com o launcher aberto pelo Win em tela cheia a moldura inteira volta (borda, barra, máscara `regions`) na camada `Overlay`.
 - (C++) `compat/wayland/panelwindow.cpp`: `OnDemand` também toma o teclado ao ser pedido, então a pesquisa do launcher já abre com foco.
 - (2026-12-02) No compat a área ativa é a mesma em todos os monitores, então um jogo em tela cheia num monitor escondia a barra (e as workspaces) de todos e não dava pra trocar de área. `ContentWindow.qml`: `hasFullscreenOnNormalWs` só conta janela deste monitor (`t.monitor === monitor`). `daemons/Shortcuts.qml`: `hasFullscreen` = a janela com o foco está em tela cheia.
+- (2026-12-07, C++, fora do `caelestia/`) Com um jogo em tela cheia, Win + clique/scroll numa workspace trocava de área e voltava na hora: ao fechar o launcher, `PanelWindow::giveKeyboardBack` (`compat/wayland/panelwindow.cpp`) devolvia o foco ao jogo, que ficou na área anterior, e o `SetForegroundWindow` fazia o Windows voltar pra ela. Agora não devolve o foco a janela cloaked (noutra área de trabalho).
 
 ## Sem a aba Media; saída de áudio no card do Dashboard (2026-11-30)
 
