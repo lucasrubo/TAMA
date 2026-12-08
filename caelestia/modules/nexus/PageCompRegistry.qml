@@ -103,6 +103,14 @@ QtObject {
             }
         },
         Component {
+            // Tamashi v2: Claude (pages/ClaudePage.qml)
+            StackPage {
+                Component {
+                    ClaudePage {}
+                }
+            }
+        },
+        Component {
             PlaceholderComp {}
         },
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.26)
-project(tamashi2 VERSION 2.2.11 LANGUAGES CXX)
+project(tamashi2 VERSION 2.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,6 +96,22 @@ add_custom_command(TARGET tamashi2 POST_BUILD
 add_custom_command(TARGET tamashi2 POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:tamashi2> $<TARGET_FILE_DIR:tamashi2>/tamashi2-watchdog.exe
     COMMENT "Copiando tamashi2.exe para tamashi2-watchdog.exe")
+
+# Ponte dos hooks do Claude Code (console, sem Gui): build\tamashi2-hook.exe, ao lado do
+# tamashi2.exe (o ~/.claude/settings.json aponta pra ele; ver compat/claude/).
+qt_add_executable(tamashi2-hook compat/claude/hookclient.cpp compat/claude/ancestors.cpp compat/claude/ancestors.h)
+target_include_directories(tamashi2-hook PRIVATE compat/claude)
+target_compile_definitions(tamashi2-hook PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(tamashi2-hook PRIVATE Qt6::Core Qt6::Network)
+add_dependencies(tamashi2 tamashi2-hook)
+
+# Testes do núcleo dos hooks do Claude (console, só QtCore): build\claude_tests.exe
+qt_add_executable(claude_tests tests/claude/claude_test.cpp
+    compat/claude/hookevent.cpp compat/claude/contextusage.cpp compat/claude/sessiontracker.cpp
+    compat/claude/hookinstaller.cpp compat/claude/holdpolicy.cpp compat/claude/oauthrefresh.cpp)
+target_include_directories(claude_tests PRIVATE compat)
+target_link_libraries(claude_tests PRIVATE Qt6::Core)
+add_test(NAME claude_tests COMMAND claude_tests)
 
 # Namespace qs.* do Quickshell emulado em build/qml/qs (re-staging quando os arquivos mudam).
 include(cmake/qs-qmldir.cmake)

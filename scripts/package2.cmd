@@ -18,6 +18,8 @@ mkdir "%DIST%" || exit /b 1
 
 copy /y "%B%\tamashi2.exe" "%DIST%\" >nul || exit /b 1
 copy /y "%B%\tamashi2-watchdog.exe" "%DIST%\" >nul || exit /b 1
+rem Ponte dos hooks do Claude Code (compat/claude/hookclient.cpp).
+copy /y "%B%\tamashi2-hook.exe" "%DIST%\" >nul || exit /b 1
 copy /y "%B%\*.dll" "%DIST%\" >nul || exit /b 1
 for %%d in (generic iconengines imageformats multimedia networkinformation platforms sqldrivers tls qml fonts) do (
     if exist "%B%\%%d" xcopy /e /i /q /y "%B%\%%d" "%DIST%\%%d" >nul || exit /b 1

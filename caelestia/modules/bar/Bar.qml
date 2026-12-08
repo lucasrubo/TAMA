@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
+import Tamashi.Claude
 import qs.components
 import qs.services
 import qs.modules.bar.components
@@ -35,6 +36,11 @@ ColumnLayout {
 
         if (ch?.entryId !== "tray")
             closeTray();
+
+        // Tamashi v2: o card do Claude que abriu sozinho fica até ser respondido; passar o mouse
+        // por outros itens da barra não troca o popout.
+        if (popouts.pinned && popouts.currentName === "claude")
+            return;
 
         if (!ch) {
             popouts.hasCurrent = false;
@@ -84,13 +90,37 @@ ColumnLayout {
             } else {
                 popouts.hasCurrent = false;
             }
+        } else if (id === "activeWindow" && Claude.inBar) {
+            // Tamashi v2: com o Claude no espaço da aba ativa, o hover mostra o que ele está
+            // fazendo (ou o card que espera você)
+            openClaude(false);
         } else if (id === "clock" && Config.bar.clock.calendarOnHover) {
             // Tamashi v2: o hover no relógio abre o calendário
             popouts.currentName = "calendar";
             popouts.currentCenter = Qt.binding(() => (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y);
             popouts.hasCurrent = true;
         }
-        // Tamashi v2: a aba ativa não abre popout; a lista de janelas é só do hover das workspaces
+        // Tamashi v2: a aba ativa não abre popout (fora o do Claude, acima); a lista de janelas é
+        // só do hover das workspaces
+    }
+
+    // Tamashi v2: popout do Claude centrado no espaço da aba ativa. pin = abriu sozinho com um
+    // aviso (não fecha quando o mouse sai; ver PopoutState.pinned).
+    function openClaude(pin: bool): bool {
+        let slot = null;
+        for (let i = 0; i < repeater.count; i++) {
+            const w = repeater.itemAt(i) as EntryWrapper;
+            if (w?.entryId === "activeWindow")
+                slot = w.item;
+        }
+        if (!slot)
+            return false;
+        popouts.currentName = "claude";
+        popouts.currentCenter = Qt.binding(() => slot.mapToItem(root, 0, slot.implicitHeight / 2).y);
+        popouts.hasCurrent = true;
+        if (pin)
+            popouts.pinned = true;
+        return true;
     }
 
     function handleWheel(y: real, angleDelta: point): void {
@@ -121,6 +151,66 @@ ColumnLayout {
 
     spacing: Tokens.spacing.medium
 
+    // Tamashi v2: um aviso do Claude que espera você (permissão, pergunta, pronto) abre o card
+    // sozinho, só na barra do monitor em foco e nunca com app em tela cheia nele. O ClaudeSessions
+    // só cria o aviso quando ele deve abrir (Config > Claude); sem card na tela em 3 s, o hook
+    // solta e o Claude pergunta no app como sempre.
+    property real lastClaudeAlert: 0
+
+    Connections {
+        function onPendingChanged(): void {
+            const p = ClaudeSessions.pending;
+            if (!(p.id > 0)) {
+                if (root.popouts.pinned && root.popouts.currentName === "claude") {
+                    root.popouts.pinned = false;
+                    root.popouts.hasCurrent = false;
+                }
+                return;
+            }
+            if (p.id === root.lastClaudeAlert)
+                return;
+            root.lastClaudeAlert = p.id;
+            if (root.fullscreen || !Claude.inBar)
+                return;
+            const focused = Hypr.focusedMonitor?.name;
+            if (focused && focused !== root.screen.name)
+                return;
+            // O espaço da aba ativa pode estar entrando na barra agora (aba ativa desligada)
+            claudeRetry.tries = 0;
+            claudeRetry.restart();
+        }
+
+        target: ClaudeSessions
+    }
+
+    Timer {
+        id: claudeRetry
+
+        property int tries
+
+        interval: 50
+        onTriggered: {
+            if (!ClaudeSessions.pending.id || root.openClaude(true))
+                return;
+            if (++tries < 10)
+                restart();
+        }
+    }
+
+    Connections {
+        function onHasCurrentChanged(): void {
+            if (!root.popouts.hasCurrent)
+                root.popouts.pinned = false;
+        }
+
+        function onCurrentNameChanged(): void {
+            if (root.popouts.currentName !== "claude")
+                root.popouts.pinned = false;
+        }
+
+        target: root.popouts
+    }
+
     Repeater {
         id: repeater
 
@@ -133,7 +223,8 @@ ColumnLayout {
             // centro (entre os dois espaços) ou base (depois do último espaço, antes dos ícones).
             values: {
                 const conf = root.Config.bar;
-                const list = conf.entries.values.filter(e => e.enabled && e.id !== "tray" && e.id !== "power" && (e.id !== "activeWindow" || conf.activeWindow.show));
+                // Com a aba ativa desligada, o Claude ainda aparece nela enquanto trabalha.
+                const list = conf.entries.values.filter(e => e.enabled && e.id !== "tray" && e.id !== "power" && (e.id !== "activeWindow" || conf.activeWindow.show || Claude.inBar));
                 const moved = [
                     {
                         id: "workspaces",
@@ -185,8 +276,15 @@ ColumnLayout {
             DelegateChoice {
                 roleValue: "logo"
                 delegate: EntryWrapper {
+                    id: logoEntry
+
+                    z: 1 // o fantasma desce pela barra por cima dos outros itens (OsIcon.walking)
+                    // e o espaço dele fecha junto, com o espaçamento (as workspaces sobem)
+                    Layout.bottomMargin: -root.spacing * ((logoEntry.item as OsIcon)?.collapse ?? 0)
+
                     OsIcon {
                         objectName: "taskbarLogo"
+                        bar: root
                     }
                 }
             }

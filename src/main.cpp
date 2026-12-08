@@ -1,5 +1,6 @@
 #include "core/quickshell.h"
 #include "hyprbackend.h"
+#include "hookinstaller.h"
 #include "io/commandrouter.h"
 #include "io/ipcserver.h"
 #include "system/hardware.h"
@@ -680,6 +681,18 @@ int main(int argc, char *argv[])
 
     if (argc >= 2 && qstrcmp(argv[1], "--ipc") == 0)
         return ipcClient(argc, argv);
+
+    // --claude-hooks off [settings.json]: o desinstalador tira os hooks do TAMA do
+    // ~/.claude/settings.json (senão o Claude roda um tamashi2-hook.exe que não existe mais).
+    // Arquivo ilegível não é tocado. Ver compat/claude/hookinstaller.h.
+    if (argc >= 3 && qstrcmp(argv[1], "--claude-hooks") == 0) {
+        if (qstrcmp(argv[2], "off") != 0)
+            return 2;
+        const QString path = argc >= 4 ? QString::fromLocal8Bit(argv[3])
+                                       : QDir::homePath() + QStringLiteral("/.claude/settings.json");
+        const claude::RemoveResult r = claude::removeHooksFile(path);
+        return r == claude::RemoveResult::Removed || r == claude::RemoveResult::Unchanged ? 0 : 1;
+    }
 
     if (argc >= 2 && qstrncmp(argv[1], "--crash-test", 12) == 0 && (argv[1][12] == '\0' || argv[1][12] == '='))
         return crashTest(argv[1][12] == '=' ? argv[1] + 13 : "");

@@ -261,6 +261,23 @@ target_link_libraries(quickshell-update PRIVATE tamashi-v2 Qt6::Network)
 target_compile_definitions(quickshell-update PRIVATE TAMA_UPDATE_REPO="${TAMA_UPDATE_REPO}"
     TAMA_VERSION="${PROJECT_VERSION}")
 target_include_directories(quickshell-update PUBLIC ${_s})
+# Integração com o Claude Code (Tamashi.Claude, singletons ClaudeSessions, ClaudeUsage e
+# ClaudeConfig): hooks pelo pipe "tamashi2-claude" (o tamashi2-hook.exe é do CMakeLists raiz),
+# uso pelos transcripts de ~/.claude/projects e limites pela API do /usage (rede).
+set(_c ${CMAKE_CURRENT_SOURCE_DIR}/claude)
+tamashi_qs_stub(quickshell-claude Tamashi.Claude
+    SOURCES ${_c}/claudeconfig.h ${_c}/claudeconfig.cpp
+            ${_c}/claudesessions.h ${_c}/claudesessions.cpp
+            ${_c}/claudeusage.h ${_c}/claudeusage.cpp
+            ${_c}/hookevent.h ${_c}/hookevent.cpp
+            ${_c}/hookinstaller.h ${_c}/hookinstaller.cpp
+            ${_c}/holdpolicy.h ${_c}/holdpolicy.cpp
+            ${_c}/sessiontracker.h ${_c}/sessiontracker.cpp
+            ${_c}/contextusage.h ${_c}/contextusage.cpp
+            ${_c}/oauthrefresh.h ${_c}/oauthrefresh.cpp
+            ${_c}/ancestors.h ${_c}/ancestors.cpp)
+target_link_libraries(quickshell-claude PRIVATE tamashi-v2 Qt6::Network user32)
+target_include_directories(quickshell-claude PUBLIC ${_c})
 tamashi_qs_stub(quickshell-pam Quickshell.Services.Pam
     FILES ${_s}/pam/PamContext.qml ${_s}/pam/PamError.qml ${_s}/pam/PamResult.qml)
 set(TAMASHI_QUICKSHELL_STUB_TARGETS ${TAMASHI_QUICKSHELL_STUB_TARGETS} PARENT_SCOPE)

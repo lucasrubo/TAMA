@@ -16,6 +16,13 @@ Item {
     property color topColour: Colours.palette.m3primary
     property color bottomColour: Colours.palette.m3onSurface
 
+    // As 5 cores do gradiente mesh, do mais claro ao mais escuro. Padrão: as do fantasma do TAMA;
+    // o Claude na barra troca por laranja / amarelo / verde (ActiveWindow.qml). Troca animada.
+    property list<color> meshColours: ["#FFB3D9", "#87CEEB", "#4A90E2", "#2C3E50", "#1A1A2E"]
+
+    // Velocidade do gradiente (1 = normal); o Claude trabalhando na barra acelera.
+    property real meshSpeed: 1
+
     readonly property bool animating: visible
 
     property real eyeX: 0
@@ -145,24 +152,52 @@ Item {
         }
 
         ShaderEffect {
+            id: mesh
+
             anchors.fill: parent
 
             property var mask: ghostMask
             property real time: 0
-            property color c0: "#FFB3D9" // rosa pastel
-            property color c1: "#87CEEB" // azul céu
-            property color c2: "#4A90E2" // azul médio
-            property color c3: "#2C3E50" // cinza-azulado escuro
-            property color c4: "#1A1A2E" // azul bem escuro
+            // rosa pastel, azul céu, azul médio, cinza-azulado escuro, azul bem escuro (padrão)
+            property color c0: root.meshColours[0]
+            property color c1: root.meshColours[1]
+            property color c2: root.meshColours[2]
+            property color c3: root.meshColours[3]
+            property color c4: root.meshColours[4]
+
+            Behavior on c0 {
+                ColorAnimation {
+                    duration: 400
+                }
+            }
+            Behavior on c1 {
+                ColorAnimation {
+                    duration: 400
+                }
+            }
+            Behavior on c2 {
+                ColorAnimation {
+                    duration: 400
+                }
+            }
+            Behavior on c3 {
+                ColorAnimation {
+                    duration: 400
+                }
+            }
+            Behavior on c4 {
+                ColorAnimation {
+                    duration: 400
+                }
+            }
 
             fragmentShader: "qrc:/shaders/mesh-gradient.frag.qsb"
 
-            NumberAnimation on time {
+            // Avança `time` a cada quadro na velocidade de meshSpeed (o Claude trabalhando acelera
+            // sem dar salto no gradiente).
+            FrameAnimation {
                 running: root.animating
-                loops: Animation.Infinite
-                from: 0
-                to: 6283 // ~1h45 até recomeçar (o salto de volta quase nunca se vê)
-                duration: 6283000
+                onTriggered: mesh.time = (mesh.time + frameTime * root.meshSpeed) % 6283
             }
         }
 

@@ -7,6 +7,7 @@ import Caelestia.I18n
 import qs.components
 import qs.services
 import qs.utils
+import qs.modules.claude
 
 Item {
     id: root
@@ -14,6 +15,17 @@ Item {
     required property var bar
     required property Brightness.Monitor monitor
     property color colour: Colours.palette.m3primary
+
+    // Tamashi v2: enquanto o Claude Code trabalha (ou espera você), este espaço é dele: o
+    // fantasma do TAMA em degradê laranja/amarelo/verde (trabalhando/esperando/pronto) no lugar do ícone e uma barra de progresso no lugar do título (contexto %
+    // ou limite, Config > Claude). Hover = status (popout "claude", Bar.qml); clique = abre o chat.
+    readonly property bool claude: Claude.inBar
+    // Com o fantasma do topo na barra, é ele que desce até aqui (OsIcon.walking); o daqui só
+    // aparece sem ele (logo desligado ou ícone da distro).
+    readonly property bool ghostWalks: SysInfo.isDefaultLogo && bar.children.some(c => c.entryId === "logo")
+    // A barrinha espera o fantasma do topo chegar (OsIcon.arrived) e some quando ele sobe.
+    readonly property bool ghostHere: !ghostWalks || (bar.children.find(c => c.entryId === "logo")?.item?.arrived ?? false)
+    readonly property real claudeBarHeight: Claude.progress >= 0 ? 4 : 0
 
     readonly property string windowTitle: {
         const title = Hypr.activeToplevel?.title;
@@ -47,10 +59,18 @@ Item {
 
     clip: true
     implicitWidth: Math.max(icon.implicitWidth, current.implicitHeight)
-    implicitHeight: icon.implicitHeight + current.implicitWidth + current.anchors.topMargin
+    implicitHeight: claude ? icon.implicitHeight + (claudeBarHeight > 0 ? claudeBarHeight + Tokens.spacing.small : 0) : icon.implicitHeight + current.implicitWidth + current.anchors.topMargin
 
-    // Tamashi v2: a aba ativa não abre popout (nem clique nem hover). A lista de janelas
-    // foi para o hover das workspaces (bar.workspaces.windowsOnHover). Ver caelestia/PATCHES.md.
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.claude
+        cursorShape: root.claude ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: Claude.openChat(Claude.sessionId)
+    }
+
+    // Tamashi v2: a aba ativa não abre popout (nem clique nem hover), fora o do Claude enquanto
+    // ele ocupa este espaço. A lista de janelas foi para o hover das workspaces
+    // (bar.workspaces.windowsOnHover). Ver caelestia/PATCHES.md.
 
     // Tamashi v2: o ícone do próprio app (o da barra do Windows, pelo HWND), pequeno; sem
     // janela ativa fica o ícone de área de trabalho (ver caelestia/PATCHES.md).
@@ -63,11 +83,28 @@ Item {
         implicitWidth: fallback.implicitWidth
         implicitHeight: fallback.implicitHeight
 
+        // O fantasma do TAMA na cor do que está rodando (Claude.ghostColours)
+        Logo {
+            anchors.centerIn: parent
+            implicitWidth: 22
+            implicitHeight: 26
+            meshColours: Claude.ghostColours
+            meshSpeed: Claude.status === "working" ? 3 : 1
+            visible: opacity > 0
+            opacity: root.claude && !root.ghostWalks ? 1 : 0
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+        }
+
         MaterialIcon {
             id: fallback
 
             anchors.centerIn: parent
-            visible: !appIcon.visible
+            visible: !appIcon.visible && !root.claude
             animate: true
             text: "desktop_windows"
             color: root.colour
@@ -86,7 +123,42 @@ Item {
             smooth: true
             mipmap: true
             retainWhileLoading: true // troca de janela sem piscar o ícone genérico
-            visible: !!icon.address && (status === Image.Ready || status === Image.Loading)
+            visible: !root.claude && !!icon.address && (status === Image.Ready || status === Image.Loading)
+        }
+    }
+
+    // Barra de progresso horizontal do Claude embaixo do fantasma (enche da esquerda pra direita)
+    StyledRect {
+        id: claudeBar
+
+        anchors.horizontalCenter: icon.horizontalCenter
+        anchors.top: icon.bottom
+        anchors.topMargin: Tokens.spacing.small
+        implicitWidth: 22
+        implicitHeight: 4
+        visible: root.ghostHere && opacity > 0 // some na hora quando o fantasma sobe
+        opacity: root.claude && Claude.progress >= 0 && root.ghostHere ? 1 : 0
+        radius: Tokens.rounding.full
+        color: Qt.alpha(Claude.tint, 0.25)
+
+        StyledRect {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            implicitWidth: parent.width * Math.max(0, Math.min(1, Claude.progress))
+            radius: parent.radius
+            color: Claude.cfg.barProgress !== "tasks" && Claude.progress > 0.85 ? Colours.palette.m3error : Claude.tint
+
+            Behavior on implicitWidth {
+                Anim {}
+            }
+        }
+
+        // Aparece suave quando o fantasma chega
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
         }
     }
 
@@ -127,7 +199,7 @@ Item {
 
         font: metrics.font
         color: root.colour
-        opacity: root.current === this ? 1 : 0
+        opacity: root.current === this && !root.claude ? 1 : 0
         horizontalAlignment: Text.AlignLeft
 
         transform: [

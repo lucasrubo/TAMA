@@ -60,6 +60,8 @@ Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WantsRelaun
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "quit"
 Filename: "{app}\{#AppExe}"; Parameters: "--uninstall-autostart"; Flags: runhidden waituntilterminated; RunOnceId: "autostart"
+; Tira os hooks do TAMA do ~/.claude/settings.json (senão o Claude roda um exe que não existe mais).
+Filename: "{app}\{#AppExe}"; Parameters: "--claude-hooks off"; Flags: runhidden waituntilterminated; RunOnceId: "claudehooks"
 
 [Code]
 function WantsRelaunch: Boolean;

@@ -6,6 +6,7 @@ import Quickshell
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Tamashi.Claude
 import qs.components
 import qs.components.filedialog
 
@@ -36,6 +37,14 @@ Item {
                 iconName: "cloud",
                 text: Tr.tr("Weather"),
                 enabled: Config.dashboard.showWeather
+            },
+            // Tamashi v2: o Claude Code (limites, tokens e sessões; ClaudeTab.qml), quando ele
+            // já rodou neste PC (há ~/.claude).
+            {
+                component: claudeComponent,
+                iconName: "asterisk",
+                text: Tr.tr("Claude"),
+                enabled: ClaudeUsage.available
             },
             // Tamashi: notificações do Windows (NotificationsTab.qml).
             {
@@ -179,6 +188,12 @@ Item {
                 id: weatherComponent
 
                 WeatherTab {}
+            }
+
+            Component {
+                id: claudeComponent
+
+                ClaudeTab {}
             }
 
             Component {

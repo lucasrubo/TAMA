@@ -50,6 +50,13 @@ QtObject {
             description: Tr.tr("System updates"),
             category: "system"
         },
+        // Tamashi v2: integração com o Claude Code (ver caelestia/PATCHES.md)
+        {
+            label: Tr.tr("Claude"),
+            icon: "asterisk",
+            description: Tr.tr("Claude Code integration, alerts, usage"),
+            category: "system"
+        },
         {
             label: Tr.tr("Plugins"),
             icon: "extension",

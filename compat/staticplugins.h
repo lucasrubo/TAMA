@@ -19,6 +19,7 @@ Q_IMPORT_QML_PLUGIN(Quickshell_Services_SystemTrayPlugin)
 Q_IMPORT_QML_PLUGIN(Quickshell_Services_PamPlugin)
 Q_IMPORT_QML_PLUGIN(Tamashi_TogglesPlugin)
 Q_IMPORT_QML_PLUGIN(Tamashi_UpdatePlugin)
+Q_IMPORT_QML_PLUGIN(Tamashi_ClaudePlugin)
 Q_IMPORT_QML_PLUGIN(M3ShapesPlugin)
 
 Q_IMPORT_QML_PLUGIN(CaelestiaPlugin)

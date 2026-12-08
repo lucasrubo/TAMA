@@ -127,6 +127,14 @@ Item {
             }
         }
 
+        // Tamashi v2: o Claude no espaço da aba ativa (status no hover, cards que pedem resposta)
+        Popout {
+            name: "claude"
+            sourceComponent: ClaudePopout {
+                popouts: root.popouts
+            }
+        }
+
         Popout {
             name: "lockstatus"
             sourceComponent: LockStatus {}

@@ -27,6 +27,7 @@ Item {
 
     property alias currentName: popoutState.currentName
     property alias hasCurrent: popoutState.hasCurrent
+    property alias pinned: popoutState.pinned
     property real currentCenter
 
     property string detachedMode
@@ -57,6 +58,7 @@ Item {
     }
 
     function close(): void {
+        pinned = false;
         hasCurrent = false;
         detachedMode = "";
     }
@@ -99,7 +101,8 @@ Item {
     Binding {
         // Tamashi v2: o calendário só pede teclado com o balão de evento aberto (wantsKeyboard),
         // nunca por abrir no hover: pedir teclado traz o painel pra frente e rouba o foco.
-        when: root.isDetached || (root.hasCurrent && (root.currentName === "wirelesspassword" || (root.currentName === "calendar" && popoutState.wantsKeyboard)))
+        // O card do Claude, só com o campo de texto em uso (mesma regra).
+        when: root.isDetached || (root.hasCurrent && (root.currentName === "wirelesspassword" || ((root.currentName === "calendar" || root.currentName === "claude") && popoutState.wantsKeyboard)))
 
         target: QsWindow.window
         property: "WlrLayershell.keyboardFocus"
