@@ -178,6 +178,7 @@ QList<WindowInfo> windowsFromJson(const QByteArray &json)
         w.hasCaption = o.value(QLatin1String("hasCaption")).toBool(true);
         w.zoomed = o.value(QLatin1String("zoomed")).toBool(false);
         w.elevated = o.value(QLatin1String("elevated")).toBool(false);
+        w.game = o.value(QLatin1String("game")).toBool(false);
         out << w;
     }
     return out;

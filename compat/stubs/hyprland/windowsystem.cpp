@@ -40,6 +40,16 @@ bool isFullscreenRect(const QRect &frame, const QRect &monitor, bool zoomed, boo
     return monitor.isValid() && frame.contains(monitor);
 }
 
+QString gameExeKey(const QString &exePath)
+{
+    return QString(exePath).replace(QLatin1Char('\\'), QLatin1Char('/')).toLower();
+}
+
+bool isGameExe(const QString &exePath, const QSet<QString> &games)
+{
+    return !exePath.isEmpty() && games.contains(gameExeKey(exePath));
+}
+
 QRect outerRectFor(const QRect &visible, const QRect &windowRect, const QRect &frameBounds)
 {
     // Quanto a janela real passa da parte visível em cada lado (bordas de QRect: x+width).

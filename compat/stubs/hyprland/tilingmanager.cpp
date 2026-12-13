@@ -215,6 +215,7 @@ void TilingManager::paint(WState &st, quintptr hwnd)
         return;
     m_sys->setFrame(st.info, c);
     st.painted = true;
+    st.frameClean = false;
     st.color = c;
 }
 
@@ -233,6 +234,7 @@ void TilingManager::leaveTree(quintptr hwnd, WState &st)
     if (st.painted && !st.info.minimized) {
         m_sys->resetFrame(st.info);
         st.painted = false;
+        st.frameClean = true;
         st.color = 0;
     }
 }
@@ -521,6 +523,14 @@ QList<quintptr> TilingManager::run()
 
     for (const WindowInfo &w : std::as_const(m_snap)) {
         WState &st = m_state[w.hwnd];
+        // Jogo ou tela cheia: sem borda nossa (o DWM a desenha por cima do conteúdo, uma linha
+        // clara em volta). Vale também para a que um TAMA anterior deixou ao morrer sem limpar.
+        if ((w.game || w.fullscreen) && !w.minimized && !w.shellHidden && !st.frameClean) {
+            m_sys->resetFrame(w);
+            st.frameClean = true;
+            st.painted = false;
+            st.color = 0;
+        }
         st.zoomed = w.zoomed;
         st.seen = true;
     }

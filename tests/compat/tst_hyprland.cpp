@@ -1199,6 +1199,14 @@ private slots:
         QCOMPARE(got.size(), 2);
     }
 
+    void isGameExe_matches_path_ignoring_case_and_slashes()
+    {
+        const QSet<QString> games{gameExeKey(QStringLiteral("F:\\Steam\\Path of Exile 2\\PathOfExileSteam.exe"))};
+        QVERIFY(isGameExe(QStringLiteral("f:/steam/path of exile 2/pathofexilesteam.EXE"), games));
+        QVERIFY(!isGameExe(QStringLiteral("F:/outro/PathOfExileSteam.exe"), games));
+        QVERIFY(!isGameExe(QString(), games));
+    }
+
     void isFullscreenRect_data()
     {
         QTest::addColumn<QRect>("frame");

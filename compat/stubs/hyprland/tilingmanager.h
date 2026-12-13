@@ -80,6 +80,7 @@ private:
         int tries = 0;     // novos pedidos (além do primeiro) para este alvo
         QRgb color = 0;
         bool painted = false;
+        bool frameClean = false; // já voltou ao padrão do Windows (jogo/tela cheia) e não foi repintada
         quint8 alpha = 255; // última opacidade pedida
         bool refused = false; // place recusado: solta pela sessão
         bool zoomed = false;

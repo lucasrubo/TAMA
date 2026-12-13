@@ -78,7 +78,9 @@ bool ruleMatches(const TilingRule &r, const WindowInfo &w)
 
 bool shouldTile(const WindowInfo &w, const TilingRulesData &rules, bool userFloating)
 {
-    if (userFloating || w.fullscreen || w.topmost || !w.resizable || !w.hasCaption || w.elevated)
+    // Jogo nunca: ele troca barra de título/borda sozinho ao entrar e sair da tela cheia
+    // exclusiva, e um SetWindowPos no meio disso o tira dela.
+    if (userFloating || w.game || w.fullscreen || w.topmost || !w.resizable || !w.hasCaption || w.elevated)
         return false;
     for (const TilingRule &r : rules.floats)
         if (ruleMatches(r, w))

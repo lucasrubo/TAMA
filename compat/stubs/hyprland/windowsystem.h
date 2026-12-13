@@ -68,6 +68,7 @@ struct WindowInfo
     bool hasCaption = true;  // (style & WS_CAPTION) == WS_CAPTION
     bool zoomed = false;     // IsZoomed
     bool elevated = false;   // processo elevado e o v2 não
+    bool game = false;       // o Windows conhece o exe como jogo (isGameExe)
     // Escondida pelo Tamashi (setShellHidden): invisível de propósito, listada com os últimos
     // dados conhecidos (a varredura normal a descartaria por não estar visível).
     bool shellHidden = false;
@@ -83,6 +84,11 @@ bool stillSameWindow(const WindowInfo &snap, bool exists, bool visibleOrMinimize
 // inteiro e não é uma janela maximizada com barra de título (essa cobre o monitor quando a
 // barra do Windows não reserva espaço, mas não é tela cheia).
 bool isFullscreenRect(const QRect &frame, const QRect &monitor, bool zoomed, bool hasCaption);
+
+// Chave de um caminho de exe na lista de jogos (pura): barras normais, minúsculas.
+QString gameExeKey(const QString &exePath);
+// O exe está na lista de jogos (chaves de gameExeKey)? Caminho vazio = não. Pura.
+bool isGameExe(const QString &exePath, const QSet<QString> &games);
 
 // A tirinha de uma janela minimizada (GetWindowRect, px de tela) está na área visível? Fora
 // da tela = as duas coordenadas do canto de baixo à direita abaixo de -20000 (o Windows usa

@@ -116,6 +116,29 @@ bool targetElevated(DWORD pid, bool selfElevated)
     return e;
 }
 
+// Os exes que o Windows conhece como jogo (a Game Bar os registra quando o jogo abre):
+// HKCU\System\GameConfigStore\Children\<guid>, valor MatchedExeFullPath.
+QSet<QString> readGameExes()
+{
+    QSet<QString> out;
+    HKEY root = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"System\\GameConfigStore\\Children", 0, KEY_READ, &root) != ERROR_SUCCESS)
+        return out;
+    wchar_t name[256];
+    for (DWORD i = 0;; ++i) {
+        DWORD nameLen = 256;
+        if (RegEnumKeyExW(root, i, name, &nameLen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS)
+            break;
+        wchar_t path[1024] = {};
+        DWORD bytes = sizeof(path);
+        if (RegGetValueW(root, name, L"MatchedExeFullPath", RRF_RT_REG_SZ, nullptr, path, &bytes) == ERROR_SUCCESS
+            && path[0])
+            out.insert(gameExeKey(QString::fromWCharArray(path)));
+    }
+    RegCloseKey(root);
+    return out;
+}
+
 // ---- Fade por overlay ----
 // A janela de verdade nunca fica translúcida (alpha de layered não age em Chromium/Electron/
 // WinUI): o Tamashi põe uma janela própria, topmost e transparente pra entrada, com uma
@@ -1076,6 +1099,10 @@ private:
     std::vector<HWINEVENTHOOK> m_hooks;
     // Só a thread da varredura mexe (o HyprBackend roda uma varredura por vez).
     QHash<CacheKey, CacheValue> m_cache;
+    // Lista de jogos do Windows: relida de tempos em tempos (jogo novo é registrado depois de abrir).
+    static constexpr int kGamesMs = 5000;
+    QSet<QString> m_games;
+    QElapsedTimer m_gamesAge;
     // Janelas escondidas pelo v2 (setShellHidden, thread principal) e os últimos dados
     // conhecidos de cada janela listada (só a varredura mexe em m_last).
     QMutex m_hiddenMu;
@@ -1305,6 +1332,10 @@ QList<WindowInfo> WinWindowSystem::snapshot()
     }
     QList<WindowInfo> out;
     QSet<CacheKey> seen;
+    if (!m_gamesAge.isValid() || m_gamesAge.elapsed() >= kGamesMs) {
+        m_games = readGameExes();
+        m_gamesAge.start();
+    }
     QHash<quintptr, WindowInfo> last;
     for (HWND hwnd : hwnds) {
         if (!IsWindow(hwnd)) // sumiu no meio da varredura
@@ -1388,6 +1419,7 @@ QList<WindowInfo> WinWindowSystem::snapshot()
             w.elevated = targetElevated(pid, m_selfElevated);
             m_cache.insert(key, CacheValue{w.exePath, w.cls, w.elevated});
         }
+        w.game = isGameExe(w.exePath, m_games);
         seen.insert(key);
         RECT r{};
         if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r))))

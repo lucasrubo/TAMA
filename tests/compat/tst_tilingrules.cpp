@@ -140,6 +140,9 @@ private slots:
         w = normalWin();
         w.elevated = true;
         QVERIFY(!shouldTile(w, none, false));
+        w = normalWin();
+        w.game = true;
+        QVERIFY(!shouldTile(w, none, false));
         QVERIFY(!shouldTile(normalWin(), none, true)); // solta pelo usuário
     }
 

@@ -303,15 +303,55 @@ private slots:
         QVERIFY(m->isTiled(1));
         for (const QString &call : std::as_const(c))
             QVERIFY2(!call.startsWith(QStringLiteral("place")), qPrintable(call));
-        QVERIFY(c.filter(QStringLiteral("resetframe")).isEmpty());
+        // A borda sai (senão vira uma linha clara em volta do vídeo), uma vez só.
+        QCOMPARE(c, (QStringList{QStringLiteral("resetframe 0x1")}));
+        QVERIFY(step(s, 1).isEmpty());
         // Sai da tela cheia: volta para a esquerda, o 2 continua à direita.
         s[1].fullscreen = false;
         s[1].hasCaption = true;
         s[1].resizable = true;
         c = step(s, 1);
         QVERIFY(c.contains(placeStr(1, left)));
+        QVERIFY(c.contains(frameStr(1, kActive))); // e a borda volta
         QVERIFY(!c.contains(placeStr(2, left)));
         QCOMPARE(m->tiledOn(D1, QStringLiteral("M1")), (QList<quintptr>{1, 2}));
+    }
+
+    // Jogo em tela cheia exclusiva (Path of Exile 2): ao abrir e a cada Alt+Tab a janela passa
+    // um instante com barra de título e borda. Encaixar ali tirava o jogo da tela cheia.
+    void game_is_never_touched_across_alt_tab()
+    {
+        QList<WindowInfo> s{mk(2), mk(1)};
+        s[0].game = true;
+        const auto untouched = [&](const QStringList &c) {
+            return std::none_of(c.begin(), c.end(), [](const QString &call) { return mentions(call, 2); });
+        };
+        // Abrindo, ainda com barra: só tira a borda que um TAMA anterior possa ter deixado
+        // (morto sem limpar); em tela cheia ela é uma linha clara em volta do jogo.
+        QCOMPARE(step(s, 2).filter(QStringLiteral("0x2")), (QStringList{QStringLiteral("resetframe 0x2")}));
+        s[0].fullscreen = true;
+        s[0].hasCaption = s[0].resizable = false;
+        s[0].rect = QRect(0, 0, 3440, 1440);
+        QVERIFY(untouched(step(s, 2)));
+        s[0].fullscreen = false;
+        s[0].hasCaption = s[0].resizable = s[0].minimized = true;
+        QVERIFY(untouched(step(s, 1)));
+        s[0].minimized = false; // voltando: barra de título antes de cobrir o monitor
+        QVERIFY(untouched(step(s, 2)));
+        QVERIFY(!m->isTiled(2));
+    }
+
+    // Primeira vez que o jogo abre: o Windows só o registra como jogo depois. Solta e desfaz a borda.
+    void window_found_to_be_a_game_leaves_the_tree()
+    {
+        QList<WindowInfo> s{mk(1)};
+        step(s, 1);
+        QVERIFY(m->isTiled(1));
+        s[0].game = true;
+        const QStringList c = step(s, 1);
+        QVERIFY(!m->isTiled(1));
+        QCOMPARE(c.filter(QStringLiteral("resetframe")).size(), 1);
+        QVERIFY(c.filter(QStringLiteral("place")).isEmpty());
     }
 
     void unchanged_snapshot_is_noop()
